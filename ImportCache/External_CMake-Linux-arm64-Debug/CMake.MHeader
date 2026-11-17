@@ -24,7 +24,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 						Compile
 						{
 							Type "Custom"
-							Custom_CommandLine `@(`@('../../../..'->MakeAbsolute())/Binaries/Malterlib/Linux/arm64/ctest`->MakeAbsolute()->EscapeHost()) -DMODEL=Experimental -S CMakeFiles/CTestScript.cmake -V`
+							Custom_CommandLine `MToolCTest -DMODEL=Experimental -S CMakeFiles/CTestScript.cmake -V`
 							AllowNonExisting true
 							Disabled false
 							Custom_WorkingDirectory `@('.'->MakeAbsolute())`->MakeAbsolute()
@@ -62,7 +62,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 						Compile
 						{
 							Type "Custom"
-							Custom_CommandLine `@(`@('../../../..'->MakeAbsolute())/Binaries/Malterlib/Linux/arm64/ctest`->MakeAbsolute()->EscapeHost()) -DMODEL=Nightly -S CMakeFiles/CTestScript.cmake -V`
+							Custom_CommandLine `MToolCTest -DMODEL=Nightly -S CMakeFiles/CTestScript.cmake -V`
 							AllowNonExisting true
 							Disabled false
 							Custom_WorkingDirectory `@('.'->MakeAbsolute())`->MakeAbsolute()
@@ -100,7 +100,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 						Compile
 						{
 							Type "Custom"
-							Custom_CommandLine `@(`@('../../../..'->MakeAbsolute())/Binaries/Malterlib/Linux/arm64/ctest`->MakeAbsolute()->EscapeHost()) -DMODEL=Continuous -S CMakeFiles/CTestScript.cmake -V`
+							Custom_CommandLine `MToolCTest -DMODEL=Continuous -S CMakeFiles/CTestScript.cmake -V`
 							AllowNonExisting true
 							Disabled false
 							Custom_WorkingDirectory `@('.'->MakeAbsolute())`->MakeAbsolute()
@@ -158,26 +158,28 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
 		]
 	}
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -187,7 +189,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "cmsys_cmsys"
-	Target.BaseFileName "cmsys"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmsys"
 	%Group "Source"
 	{
 		%Group "kwsys"
@@ -195,10 +198,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/ProcessUNIX.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
-					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC",
-					"KWSYS_C_HAS_PTRDIFF_T",
-					"KWSYS_C_HAS_SSIZE_T"
+				Compile.PreprocessorDefines =+ [
+					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC=1",
+					"KWSYS_C_HAS_PTRDIFF_T=1",
+					"KWSYS_C_HAS_SSIZE_T=1"
 				]
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/Base64.c`
@@ -208,7 +211,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/EncodingC.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_ENCODING_DEFAULT_CODEPAGE=CP_UTF8"
 				]
 			}
@@ -219,16 +222,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/System.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
-					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC",
-					"KWSYS_C_HAS_PTRDIFF_T",
-					"KWSYS_C_HAS_SSIZE_T"
+				Compile.PreprocessorDefines =+ [
+					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC=1",
+					"KWSYS_C_HAS_PTRDIFF_T=1",
+					"KWSYS_C_HAS_SSIZE_T=1"
 				]
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/String.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_STRING_C"
 				]
 			}
@@ -239,14 +242,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/DynamicLoader.cxx`
 			{
 				Compile.Type "C++"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_SUPPORTS_SHARED_LIBS=1"
 				]
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/EncodingCXX.cxx`
 			{
 				Compile.Type "C++"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_ENCODING_DEFAULT_CODEPAGE=CP_UTF8"
 				]
 			}
@@ -261,7 +264,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/SystemTools.cxx`
 			{
 				Compile.Type "C++"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_CXX_HAS_ENVIRON_IN_STDLIB_H=0",
 					"KWSYS_CXX_HAS_SETENV=1",
 					"KWSYS_CXX_HAS_UNSETENV=1",
@@ -282,7 +285,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/SystemInformation.cxx`
 			{
 				Compile.Type "C++"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_CXX_HAS_GETLOADAVG=1",
 					"KWSYS_CXX_HAS_RLIMIT64=1",
 					"KWSYS_SYSTEMINFORMATION_HAS_BACKTRACE=1",
@@ -389,18 +392,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_cmsys_cmsys_c"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -410,7 +415,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "cmsys_cmsys_c"
-	Target.BaseFileName "cmsys_c"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmsys_c"
 	%Group "Source"
 	{
 		%Group "kwsys"
@@ -418,10 +424,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/ProcessUNIX.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
-					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC",
-					"KWSYS_C_HAS_PTRDIFF_T",
-					"KWSYS_C_HAS_SSIZE_T"
+				Compile.PreprocessorDefines =+ [
+					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC=1",
+					"KWSYS_C_HAS_PTRDIFF_T=1",
+					"KWSYS_C_HAS_SSIZE_T=1"
 				]
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/Base64.c`
@@ -431,7 +437,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/EncodingC.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_ENCODING_DEFAULT_CODEPAGE=CP_UTF8"
 				]
 			}
@@ -442,16 +448,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/System.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
-					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC",
-					"KWSYS_C_HAS_PTRDIFF_T",
-					"KWSYS_C_HAS_SSIZE_T"
+				Compile.PreprocessorDefines =+ [
+					"KWSYS_C_HAS_CLOCK_GETTIME_MONOTONIC=1",
+					"KWSYS_C_HAS_PTRDIFF_T=1",
+					"KWSYS_C_HAS_SSIZE_T=1"
 				]
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/String.c`
 			{
 				Compile.Type "C"
-				Compile.PreprocessorDefines += [
+				Compile.PreprocessorDefines =+ [
 					"KWSYS_STRING_C"
 				]
 			}
@@ -503,18 +509,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_cmsys_cmsysTestsC"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -524,6 +532,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "cmsys_cmsysTestsC"
+	Target.FileExtension ""
 	Target.BaseFileName "cmsysTestsC"
 	%Group "Linux"
 	{
@@ -546,28 +555,40 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	%Group "Source"
 	{
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testEncode.c`
+		%Group "kwsys"
 		{
-			Compile.Type "C"
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testEncode.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testString.c`
+			{
+				Compile.Type "C"
+			}
 		}
 	}
 	%Dependency "Lib_cmsys_cmsys_c"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Dll_cmsys_cmsysTestDynload"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys",
 			"cmsysTestDynload_EXPORTS"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -577,7 +598,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "DynamicLibrary"
 	Target.BaseName "cmsys_cmsysTestDynload"
-	Target.BaseFileName "cmsysTestDynload"
+	Target.FileExtension ".so"
+	Target.BaseFileName "libcmsysTestDynload"
 	%Group "Source"
 	{
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testDynload.c`
@@ -588,6 +610,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	%Dependency "Lib_cmsys_cmsys"
 	{
 		Dependency.Link false
+		Dependency.Stage "Compile"
 	}
 }
 %Target "Com_cmsys_cmsysTestsCxx"
@@ -597,9 +620,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
@@ -613,6 +636,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "cmsys_cmsysTestsCxx"
+	Target.FileExtension ""
 	Target.BaseFileName "cmsysTestsCxx"
 	%Group "Linux"
 	{
@@ -669,7 +693,15 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testRegularExpression.cxx`
+			{
+				Compile.Type "C++"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testSystemInformation.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/testSystemInformationBaseFrequency.cxx`
 			{
 				Compile.Type "C++"
 			}
@@ -677,24 +709,33 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/kwsys/test.manifest`
+			{
+				Compile.Disabled true
+			}
 		}
 	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_cmsys_cmsysTestProcess"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/kwsys`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute()
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/kwsys`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"KWSYS_NAMESPACE=cmsys"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -704,6 +745,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "cmsys_cmsysTestProcess"
+	Target.FileExtension ""
 	Target.BaseFileName "cmsysTestProcess"
 	%Group "Source"
 	{
@@ -713,6 +755,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_cmsys_cmsys_c"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Lib_CMake_cmstd"
 {
@@ -721,7 +766,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -735,7 +782,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_cmstd"
-	Target.BaseFileName "cmstd"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmstd"
 	%Group "Utilities"
 	{
 		%Group "std"
@@ -795,7 +843,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -804,12 +854,15 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"KWIML_LANGUAGE_CXX"
 		]
 	}
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -817,6 +870,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"KWIML_LANGUAGE_C",
 			"KWIML_LANGUAGE_CXX"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -826,6 +880,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_kwiml_test"
+	Target.FileExtension ""
 	Target.BaseFileName "kwiml_test"
 	%Group "Utilities"
 	{
@@ -864,20 +919,24 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_librhash_cmlibrhash"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"NO_IMPORT_EXPORT"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -887,7 +946,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "librhash_cmlibrhash"
-	Target.BaseFileName "cmlibrhash"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmlibrhash"
 	%Group "Utilities"
 	{
 		%Group "librhash"
@@ -981,15 +1041,18 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_CMake_cmexpat"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Utilities/cmexpat`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities/cmexpat`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -998,6 +1061,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"_BSD_SOURCE",
 			"_DEFAULT_SOURCE"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -1007,11 +1071,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_cmexpat"
-	Target.BaseFileName "cmexpat"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmexpat"
 	%Group "Utilities"
 	{
 		%Group "lib"
 		{
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/xcs.c`
+			{
+				Compile.Type "C"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/xmlparse.c`
 			{
 				Compile.Type "C"
@@ -1032,17 +1101,44 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_getentropy.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_getentropy.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_getrandom.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_getrandom.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_dev_urandom.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmexpat/lib/random_dev_urandom.h`
+			{
+				Compile.Disabled true
+			}
 		}
 	}
 }
 %Target "Lib_bzip2_cmbzip2"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -1050,6 +1146,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"_FILE_OFFSET_BITS=64",
 			"_XOPEN_SOURCE=600"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -1059,7 +1156,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "bzip2_cmbzip2"
-	Target.BaseFileName "cmbzip2"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmbzip2"
 	%Group "Utilities"
 	{
 		%Group "cmbzip2"
@@ -1097,21 +1195,26 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_zstd_cmzstd"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/common`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/common`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"DYNAMIC_BMI2=0",
-			"ZSTD_DISABLE_ASM=1"
+			"ZSTD_DISABLE_ASM=1",
+			"ZSTD_MULTITHREAD"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -1121,7 +1224,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "zstd_cmzstd"
-	Target.BaseFileName "cmzstd"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmzstd"
 	%Group "Utilities"
 	{
 		%Group "lib"
@@ -1171,11 +1275,11 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 				{
 					Compile.Type "C"
 				}
-				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_compress_literals.c`
+				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_compress.c`
 				{
 					Compile.Type "C"
 				}
-				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_compress.c`
+				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_compress_literals.c`
 				{
 					Compile.Type "C"
 				}
@@ -1208,6 +1312,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 					Compile.Type "C"
 				}
 				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_opt.c`
+				{
+					Compile.Type "C"
+				}
+				%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd/lib/compress/zstd_preSplit.c`
 				{
 					Compile.Type "C"
 				}
@@ -1270,12 +1378,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_CMLIBLZMA_cmliblzma"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/common`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/api`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/check`->MakeAbsolute(),
@@ -1286,7 +1395,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/rangecoder`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/simple`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Utilities/cmliblzma`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities/cmliblzma`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -1294,6 +1405,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"MYTHREAD_POSIX",
 			"_XOPEN_SOURCE=600"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -1303,7 +1415,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMLIBLZMA_cmliblzma"
-	Target.BaseFileName "cmliblzma"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmliblzma"
 	%Group "Utilities"
 	{
 		%Group "cmliblzma"
@@ -1601,6 +1714,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 					{
 						Compile.Type "C"
 					}
+					%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/simple/arm64.c`
+					{
+						Compile.Type "C"
+					}
 					%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/simple/armthumb.c`
 					{
 						Compile.Type "C"
@@ -1640,18 +1757,21 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_libarchive_cmlibarchive"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Utilities/cmlibarchive`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities/cmlibarchive`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmbzip2`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmliblzma/liblzma/api`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmzstd`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/zlib`->MakeAbsolute()
@@ -1663,6 +1783,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"_DEFAULT_SOURCE",
 			"_XOPEN_SOURCE=600"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -1672,7 +1793,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "libarchive_cmlibarchive"
-	Target.BaseFileName "cmlibarchive"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmlibarchive"
 	%Group "Utilities"
 	{
 		%Group "libarchive"
@@ -1761,19 +1883,15 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C"
 			}
-			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_getdate.c`
-			{
-				Compile.Type "C"
-			}
-			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_getdate.h`
-			{
-				Compile.Disabled true
-			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_hmac.c`
 			{
 				Compile.Type "C"
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_hmac_private.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_integer.h`
 			{
 				Compile.Disabled true
 			}
@@ -1805,6 +1923,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_parse_date.c`
+			{
+				Compile.Type "C"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_pathmatch.c`
 			{
 				Compile.Type "C"
@@ -1818,6 +1940,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 				Compile.Disabled true
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_platform_acl.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_platform_stat.h`
 			{
 				Compile.Disabled true
 			}
@@ -2077,6 +2203,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_time.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_time_private.h`
+			{
+				Compile.Disabled true
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibarchive/libarchive/archive_util.c`
 			{
 				Compile.Type "C"
@@ -2309,16 +2443,19 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	%Dependency "Lib_bzip2_cmbzip2"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_zstd_cmzstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
@@ -2330,10 +2467,12 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmjsoncpp/include`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -2347,7 +2486,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "JsonCpp_cmjsoncpp"
-	Target.BaseFileName "cmjsoncpp"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmjsoncpp"
 	%Group "Utilities"
 	{
 		%Group "lib_json"
@@ -2373,23 +2513,27 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Lib_libuv_cmlibuv"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/include`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/src`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/src/unix`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += [
 			"_GNU_SOURCE"
 		]
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -2399,7 +2543,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "libuv_cmlibuv"
-	Target.BaseFileName "cmlibuv"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmlibuv"
 	%Group "Utilities"
 	{
 		%Group "src"
@@ -2443,10 +2588,6 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/src/strtok.h`
 			{
 				Compile.Disabled true
-			}
-			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/src/thread-common.c`
-			{
-				Compile.Type "C"
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmlibuv/src/threadpool.c`
 			{
@@ -2577,8 +2718,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmcppdap/include`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmcppdap/include`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -2594,7 +2737,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_cmcppdap"
-	Target.BaseFileName "cmcppdap"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmcppdap"
 	%Group "Utilities"
 	{
 		%Group "src"
@@ -2655,22 +2799,27 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 }
 %Target "Lib_CMake_cmllpkgc"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -2680,18 +2829,63 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_cmllpkgc"
-	Target.BaseFileName "cmllpkgc"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libcmllpkgc"
 	%Group "Utilities"
 	{
 		%Group "cmllpkgc"
 		{
-			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc.c`
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_file.c`
 			{
 				Compile.Type "C"
 			}
-			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc__internal.c`
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_file__internal.c`
 			{
 				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_frag.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_frag__internal.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_dep.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_dep__internal.c`
+			{
+				Compile.Type "C"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_file.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_file__internal.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_frag.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_frag__internal.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_dep.h`
+			{
+				Compile.Disabled true
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Utilities/cmllpkgc/llpkgc_dep__internal.h`
+			{
+				Compile.Disabled true
 			}
 		}
 	}
@@ -2703,11 +2897,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -2717,16 +2913,19 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			"LIBARCHIVE_STATIC"
 		]
 	}
+	Target.CLanguage "C11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -2735,6 +2934,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		PreprocessorDefines += [
 			"LIBARCHIVE_STATIC"
 		]
+		CLanguage "C11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -2744,7 +2944,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_CMakeLib"
-	Target.BaseFileName "CMakeLib"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libCMakeLib"
 	%Group "Source"
 	{
 		%Group "LexerParser"
@@ -2958,6 +3159,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildArgs.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildDatabase.cxx`
 		{
 			Compile.Type "C++"
@@ -2993,6 +3198,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakePath.cxx`
 		{
 			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakePresetsArgs.h`
+		{
+			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakePresetsErrors.cxx`
 		{
@@ -3035,6 +3244,26 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakePresetsGraphReadJSONWorkflowPresets.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakePresetsGraphResolve.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeSarifLogger.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeSarifLogger.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeString.hxx`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeString.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -3122,6 +3351,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmRule.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmRule.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCustomRule.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSpecializedRule.cxx`
+		{
+			Compile.Type "C++"
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCustomCommand.cxx`
 		{
 			Compile.Type "C++"
@@ -3155,6 +3400,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCxxModuleMapper.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCxxModuleMetadata.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCxxModuleMetadata.h`
 		{
 			Compile.Disabled true
 		}
@@ -3226,6 +3479,30 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiagnosticContext.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiagnosticContext.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiagnostics.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiagnostics.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDirectoryPropertyHelper.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDirectoryPropertyHelper.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDocumentation.cxx`
 		{
 			Compile.Type "C++"
@@ -3249,6 +3526,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmELF.cxx`
 		{
 			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmEnvironment.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmEnvironment.h`
+		{
+			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmEvaluatedTargetProperty.cxx`
 		{
@@ -3299,6 +3584,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmExportBuildPackageInfoGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildSbomGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildSbomGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildSbomBuilder.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildSbomBuilder.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -3363,6 +3664,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmExportTryCompileFileGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomBuilder.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomBuilder.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -3550,6 +3859,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFileSetMetadata.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFileSetMetadata.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFileTime.cxx`
 		{
 			Compile.Type "C++"
@@ -3678,6 +3995,30 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorFileSet.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorFileSet.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorFileSets.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorFileSets.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorRule.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorRule.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget.cxx`
 		{
 			Compile.Type "C++"
@@ -3687,6 +4028,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_CompatibleInterface.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_HeaderSetVerification.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -3710,11 +4055,11 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Type "C++"
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_TargetPropertyEntry.cxx`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_TransitiveProperty.cxx`
 		{
 			Compile.Type "C++"
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_TransitiveProperty.cxx`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGeneratorTarget_Wrappers.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -3806,6 +4151,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallDirs.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallDirs.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallGenerator.h`
 		{
 			Compile.Disabled true
@@ -3882,6 +4235,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Type "C++"
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallSbomGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallSbomGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallSbomBuilder.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallSbomBuilder.cxx`
+		{
+			Compile.Type "C++"
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstallScriptGenerator.h`
 		{
 			Compile.Disabled true
@@ -3927,6 +4296,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstrumentation.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstrumentationInterrupt.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmInstrumentationInterrupt.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -4074,10 +4451,6 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Type "C++"
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmLocale.h`
-		{
-			Compile.Disabled true
-		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmMakefile.cxx`
 		{
 			Compile.Type "C++"
@@ -4131,6 +4504,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmOSXBundleGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmObjectLocation.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmObjectLocation.h`
 		{
 			Compile.Disabled true
 		}
@@ -4215,6 +4596,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmProcessTools.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmProjectInfoArguments.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmProjectInfoArguments.h`
 		{
 			Compile.Disabled true
 		}
@@ -4310,11 +4699,11 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSarifLog.cxx`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSarif.cxx`
 		{
 			Compile.Type "C++"
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSarifLog.h`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSarif.h`
 		{
 			Compile.Disabled true
 		}
@@ -4343,6 +4732,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Disabled true
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSourceFileLocationKind.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSourceFilePropertyHelper.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSourceFilePropertyHelper.h`
 		{
 			Compile.Disabled true
 		}
@@ -4434,10 +4831,6 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSyntheticTargetCache.h`
-		{
-			Compile.Disabled true
-		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSystemTools.cxx`
 		{
 			Compile.Type "C++"
@@ -4454,6 +4847,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetExport.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetPropertyComputer.cxx`
 		{
 			Compile.Type "C++"
@@ -4462,7 +4859,19 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetExport.h`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetPropertyEntry.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetPropertyEntry.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetPropertyHelper.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetPropertyHelper.h`
 		{
 			Compile.Disabled true
 		}
@@ -4471,6 +4880,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetTraceDependencies.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTargetTypes.h`
 		{
 			Compile.Disabled true
 		}
@@ -4487,6 +4900,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTestGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTestPropertyHelper.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmTestPropertyHelper.h`
 		{
 			Compile.Disabled true
 		}
@@ -4533,6 +4954,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmVariableWatch.h`
 		{
 			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmVersion_Dependencies.cxx`
+		{
+			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmVersion.cxx`
 		{
@@ -4654,6 +5079,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmAddCustomRuleCommand.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmAddCustomRuleCommand.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmAddDefinitionsCommand.cxx`
 		{
 			Compile.Type "C++"
@@ -4723,6 +5156,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmBuildCommand.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeDiagnosticCommand.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCMakeDiagnosticCommand.h`
 		{
 			Compile.Disabled true
 		}
@@ -4819,6 +5260,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDefinePropertyCommand.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiscoverTestsCommand.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmDiscoverTestsCommand.h`
 		{
 			Compile.Disabled true
 		}
@@ -5306,6 +5755,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomArguments.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomArguments.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomObject.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSbomSerializer.h`
+		{
+			Compile.Disabled true
+		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSearchPath.cxx`
 		{
 			Compile.Type "C++"
@@ -5383,6 +5848,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSourceGroupCommand.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSpdx.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSpdx.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSpdxSerializer.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmSpdxSerializer.h`
 		{
 			Compile.Disabled true
 		}
@@ -5630,11 +6111,55 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		{
 			Compile.Disabled true
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cm_get_date.h`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGlobalFastbuildGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmGlobalFastbuildGenerator.h`
 		{
 			Compile.Disabled true
 		}
-		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cm_get_date.c`
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmLocalFastbuildGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmLocalFastbuildGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildTargetGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildTargetGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildLinkLineComputer.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildNormalTargetGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildNormalTargetGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildUtilityTargetGenerator.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmFastbuildUtilityTargetGenerator.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cm_parse_date.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cm_parse_date.c`
 		{
 			Compile.Type "C"
 		}
@@ -5671,6 +6196,22 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			Compile.Type "C++"
 		}
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/bindexplib.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCacheDocumentationTable.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCacheDocumentationTable.cxx`
+		{
+			Compile.Type "C++"
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCachePatternTable.h`
+		{
+			Compile.Disabled true
+		}
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCachePatternTable.cxx`
 		{
 			Compile.Type "C++"
 		}
@@ -5813,61 +6354,73 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	%Dependency "Lib_bzip2_cmbzip2"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmcppdap"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmexpat"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libarchive_cmlibarchive"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_librhash_cmlibrhash"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libuv_cmlibuv"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmllpkgc"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_cmsys_cmsys"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_zstd_cmzstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
@@ -5879,12 +6432,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -5902,7 +6457,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_CTestLib"
-	Target.BaseFileName "CTestLib"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libCTestLib"
 	%Group "Source"
 	{
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Source/cmCTest.cxx`
@@ -5948,6 +6504,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 				Compile.Type "C++"
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CTest/cmCTestCurl.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CTest/cmCTestDiscoverTests.cxx`
 			{
 				Compile.Type "C++"
 			}
@@ -6174,66 +6734,79 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	%Dependency "Lib_CMake_CMakeLib"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_bzip2_cmbzip2"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmcppdap"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmexpat"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libarchive_cmlibarchive"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_librhash_cmlibrhash"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libuv_cmlibuv"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmllpkgc"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_cmsys_cmsys"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_zstd_cmzstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
@@ -6245,14 +6818,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CPack`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/CPack`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/CPack`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6270,11 +6845,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "StaticLibrary"
 	Target.BaseName "CMake_CPackLib"
-	Target.BaseFileName "CPackLib"
+	Target.FileExtension ".a"
+	Target.BaseFileName "libCPackLib"
 	%Group "Source"
 	{
 		%Group "CPack"
 		{
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackAPKGenerator.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackAPKGenerator.h`
+			{
+				Compile.Disabled true
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackArchiveGenerator.cxx`
 			{
 				Compile.Type "C++"
@@ -6287,9 +6871,17 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackDebGenerator.h`
+			{
+				Compile.Disabled true
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackExternalGenerator.cxx`
 			{
 				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackExternalGenerator.h`
+			{
+				Compile.Disabled true
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackGeneratorFactory.cxx`
 			{
@@ -6366,70 +6958,91 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackAppImageGenerator.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Source/CPack/cmCPackAppImageGenerator.h`
+			{
+				Compile.Disabled true
+			}
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_bzip2_cmbzip2"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmcppdap"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmexpat"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libarchive_cmlibarchive"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_librhash_cmlibrhash"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_libuv_cmlibuv"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmllpkgc"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_CMake_cmstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_cmsys_cmsys"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
 	%Dependency "Lib_zstd_cmzstd"
 	{
+		Dependency.CompileAfterGenerated true
 		Dependency.Indirect true
 		Dependency.IndirectOrdered true
 	}
@@ -6441,11 +7054,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6463,6 +7078,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_cmake"
+	Target.FileExtension ""
 	Target.BaseFileName "cmake"
 	%Group "Source"
 	{
@@ -6480,18 +7096,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_ctest"
 {
@@ -6500,12 +7155,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6523,6 +7180,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_ctest"
+	Target.FileExtension ""
 	Target.BaseFileName "ctest"
 	%Group "Source"
 	{
@@ -6532,19 +7190,61 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_CTestLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_cpack"
 {
@@ -6553,14 +7253,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CPack`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source/CPack`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source/CPack`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6578,6 +7280,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_cpack"
+	Target.FileExtension ""
 	Target.BaseFileName "cpack"
 	%Group "Source"
 	{
@@ -6587,19 +7290,61 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_CPackLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Tool_CMake_test_clean"
 {
@@ -6649,14 +7394,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6675,6 +7419,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_testUVProcessChainHelper"
+	Target.FileExtension ""
 	Target.BaseFileName "testUVProcessChainHelper"
 	%Group "Tests"
 	{
@@ -6684,18 +7429,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_CMakeLibTests"
 {
@@ -6704,14 +7488,16 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Tests/CMakeLib`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -6729,6 +7515,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_CMakeLibTests"
+	Target.FileExtension ""
 	Target.BaseFileName "CMakeLibTests"
 	%Group "Linux"
 	{
@@ -6761,6 +7548,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testCacheDocumentationTable.cxx`
+			{
+				Compile.Type "C++"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testCTestBinPacker.cxx`
 			{
 				Compile.Type "C++"
@@ -6777,6 +7568,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testDateTime.cxx`
+			{
+				Compile.Type "C++"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testDebug.cxx`
 			{
 				Compile.Type "C++"
@@ -6785,11 +7580,31 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testCMFileAPI.cxx`
+			{
+				Compile.Type "C++"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGccDepfileReader.cxx`
 			{
 				Compile.Type "C++"
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGeneratedFileStream.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGenExBoundOperand.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGenExTransformApply.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGenExListPredicate.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testGenExListSortComparator.cxx`
 			{
 				Compile.Type "C++"
 			}
@@ -6810,6 +7625,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 				Compile.Type "C++"
 			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testPathResolver.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testScriptGenerator.cxx`
+			{
+				Compile.Type "C++"
+			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testSpdxSerializer.cxx`
 			{
 				Compile.Type "C++"
 			}
@@ -6885,6 +7708,10 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 			{
 				Compile.Type "C++"
 			}
+			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testCMFilesystemPath.cxx`
+			{
+				Compile.Type "C++"
+			}
 			%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/CMakeLib/testCMakePath.cxx`
 			{
 				Compile.Type "C++"
@@ -6920,19 +7747,61 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_CTestLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_testEncoding"
 {
@@ -6941,13 +7810,11 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
@@ -6961,6 +7828,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_testEncoding"
+	Target.FileExtension ""
 	Target.BaseFileName "testEncoding"
 	%Group "Tests"
 	{
@@ -6970,6 +7838,9 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_runcompilecommands"
 {
@@ -6978,14 +7849,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7003,6 +7873,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_runcompilecommands"
+	Target.FileExtension ""
 	Target.BaseFileName "runcompilecommands"
 	%Group "Tests"
 	{
@@ -7012,18 +7883,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_testAffinity"
 {
@@ -7032,14 +7942,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7057,6 +7966,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_testAffinity"
+	Target.FileExtension ""
 	Target.BaseFileName "testAffinity"
 	%Group "Tests"
 	{
@@ -7066,18 +7976,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_testDebuggerNamedPipe"
 {
@@ -7086,14 +8035,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7111,6 +8059,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_testDebuggerNamedPipe"
+	Target.FileExtension ""
 	Target.BaseFileName "testDebuggerNamedPipe"
 	%Group "Tests"
 	{
@@ -7120,18 +8069,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudo_valgrind"
 {
@@ -7140,14 +8128,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7165,7 +8152,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_valgrind"
-	Target.BaseFileName "pseudo_valgrind"
+	Target.FileExtension ""
+	Target.BaseFileName "valgrind"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7189,18 +8177,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudo_purify"
 {
@@ -7209,14 +8236,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7234,7 +8260,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_purify"
-	Target.BaseFileName "pseudo_purify"
+	Target.FileExtension ""
+	Target.BaseFileName "purify"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7258,18 +8285,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudo_BC"
 {
@@ -7278,14 +8344,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7303,7 +8368,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_BC"
-	Target.BaseFileName "pseudo_BC"
+	Target.FileExtension ""
+	Target.BaseFileName "BC"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7327,18 +8393,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudo_cuda-memcheck"
 {
@@ -7347,14 +8452,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7372,7 +8476,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_cuda-memcheck"
-	Target.BaseFileName "pseudo_cuda-memcheck"
+	Target.FileExtension ""
+	Target.BaseFileName "cuda-memcheck"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7396,18 +8501,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_memcheck_fail"
 {
@@ -7416,14 +8560,13 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7441,6 +8584,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_memcheck_fail"
+	Target.FileExtension ""
 	Target.BaseFileName "memcheck_fail"
 	%Group "Linux"
 	{
@@ -7465,37 +8609,77 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudonl_valgrind"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7505,7 +8689,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudonl_valgrind"
-	Target.BaseFileName "pseudonl_valgrind"
+	Target.FileExtension ""
+	Target.BaseFileName "valgrind"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7534,22 +8719,23 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudonl_purify"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7559,7 +8745,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudonl_purify"
-	Target.BaseFileName "pseudonl_purify"
+	Target.FileExtension ""
+	Target.BaseFileName "purify"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7588,22 +8775,23 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudonl_BC"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Tests/CMakeLib`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
-			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
+			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7613,7 +8801,8 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudonl_BC"
-	Target.BaseFileName "pseudonl_BC"
+	Target.FileExtension ""
+	Target.BaseFileName "BC"
 	%Group "Linux"
 	{
 		%Group "arm64"
@@ -7642,16 +8831,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_detect_jobserver"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7661,6 +8854,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_detect_jobserver"
+	Target.FileExtension ""
 	Target.BaseFileName "detect_jobserver"
 	%Group "Tests"
 	{
@@ -7672,16 +8866,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_exit_code"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7691,6 +8889,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_exit_code"
+	Target.FileExtension ""
 	Target.BaseFileName "exit_code"
 	%Group "Tests"
 	{
@@ -7702,16 +8901,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_exit_crash"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7721,6 +8924,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_exit_crash"
+	Target.FileExtension ""
 	Target.BaseFileName "exit_crash"
 	%Group "Tests"
 	{
@@ -7732,16 +8936,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_color_warning"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7751,6 +8959,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_color_warning"
+	Target.FileExtension ""
 	Target.BaseFileName "color_warning"
 	%Group "Tests"
 	{
@@ -7762,16 +8971,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_fake_build_command"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7781,6 +8994,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_fake_build_command"
+	Target.FileExtension ""
 	Target.BaseFileName "fake_build_command"
 	%Group "Tests"
 	{
@@ -7797,12 +9011,14 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		!!Compile.Type "C++"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute(),
 			`@('.'->MakeAbsolute())/Source`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Source/CTest`->MakeAbsolute(),
-			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Source/LexerParser`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute(),
 			`@('../../../..'->MakeAbsolute())/External/curl/include`->MakeAbsolute(),
@@ -7820,6 +9036,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_ctresalloc"
+	Target.FileExtension ""
 	Target.BaseFileName "ctresalloc"
 	%Group "Tests"
 	{
@@ -7829,32 +9046,78 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 	%Dependency "Lib_CMake_CMakeLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_CTestLib"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_bzip2_cmbzip2"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmcppdap"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmexpat"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_JsonCpp_cmjsoncpp"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libarchive_cmlibarchive"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMLIBLZMA_cmliblzma"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_librhash_cmlibrhash"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_libuv_cmlibuv"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmllpkgc"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_CMake_cmstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_cmsys_cmsys"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 	%Dependency "Lib_zstd_cmzstd"
+	{
+		Dependency.CompileAfterGenerated true
+	}
 }
 %Target "Com_CMake_pseudo_llvm-rc"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7864,6 +9127,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_llvm-rc"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_llvm-rc"
 	%Group "Tests"
 	{
@@ -7875,16 +9139,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_print_stdin"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7894,6 +9162,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_print_stdin"
+	Target.FileExtension ""
 	Target.BaseFileName "print_stdin"
 	%Group "Tests"
 	{
@@ -7903,18 +9172,57 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 		}
 	}
 }
-%Target "Com_CMake_pseudo_emulator"
+%Target "Com_CMake_pseudo_asm"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
+	}
+	Property.MalterlibTargetNameType "Normal"
+	Compile.AllowNonExisting true
+	Target.Group "External/CMake"
+	{
+		!!Target.Group undefined
+	}
+	Target.Type "ConsoleExecutable"
+	Target.BaseName "CMake_pseudo_asm"
+	Target.FileExtension ""
+	Target.BaseFileName "pseudo_asm"
+	%Group "Tests"
+	{
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/RunCMake/pseudo_asm.c`
+		{
+			Compile.Type "C"
+		}
+	}
+}
+%Target "Com_CMake_pseudo_emulator"
+{
+	Target.CLanguage "GNU11"
+	Compile
+	{
+		!!Compile.Type "C"
+		SearchPath += [
+			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
+		]
+		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7924,6 +9232,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_emulator"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_emulator"
 	%Group "Tests"
 	{
@@ -7935,16 +9244,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_emulator_custom_command"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7954,6 +9267,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_emulator_custom_command"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_emulator_custom_command"
 	%Group "Tests"
 	{
@@ -7965,16 +9279,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_emulator_custom_command_arg"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -7984,6 +9302,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_emulator_custom_command_arg"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_emulator_custom_command_arg"
 	%Group "Tests"
 	{
@@ -7995,16 +9314,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_tidy"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -8014,6 +9337,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_tidy"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_tidy"
 	%Group "Tests"
 	{
@@ -8025,16 +9349,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_iwyu"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -8044,6 +9372,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_iwyu"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_iwyu"
 	%Group "Tests"
 	{
@@ -8055,16 +9384,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_cpplint"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -8074,6 +9407,7 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_cpplint"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_cpplint"
 	%Group "Tests"
 	{
@@ -8085,16 +9419,20 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 }
 %Target "Com_CMake_pseudo_cppcheck"
 {
+	Target.CLanguage "GNU11"
 	Compile
 	{
 		!!Compile.Type "C"
 		SearchPath += [
 			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
-			`@(CMakeIntermediateDirectory)/External_CMake`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
 			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
 		]
 		PreprocessorDefines += []
+		CLanguage "GNU11"
 	}
 	Property.MalterlibTargetNameType "Normal"
 	Compile.AllowNonExisting true
@@ -8104,10 +9442,81 @@ Property.CMakeOutputPath_CMake: string = `@('.'->MakeAbsolute())`->MakeAbsolute(
 	}
 	Target.Type "ConsoleExecutable"
 	Target.BaseName "CMake_pseudo_cppcheck"
+	Target.FileExtension ""
 	Target.BaseFileName "pseudo_cppcheck"
 	%Group "Tests"
 	{
 		%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/RunCMake/pseudo_cppcheck.c`
+		{
+			Compile.Type "C"
+		}
+	}
+}
+%Target "Com_CMake_pseudo_pvs"
+{
+	Target.CLanguage "GNU11"
+	Compile
+	{
+		!!Compile.Type "C"
+		SearchPath += [
+			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
+		]
+		PreprocessorDefines += []
+		CLanguage "GNU11"
+	}
+	Property.MalterlibTargetNameType "Normal"
+	Compile.AllowNonExisting true
+	Target.Group "External/CMake"
+	{
+		!!Target.Group undefined
+	}
+	Target.Type "ConsoleExecutable"
+	Target.BaseName "CMake_pseudo_pvs"
+	Target.FileExtension ""
+	Target.BaseFileName "pseudo_pvs"
+	%Group "Tests"
+	{
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/RunCMake/pseudo_pvs.c`
+		{
+			Compile.Type "C"
+		}
+	}
+}
+%Target "Com_CMake_pseudo_plog_converter"
+{
+	Target.CLanguage "GNU11"
+	Compile
+	{
+		!!Compile.Type "C"
+		SearchPath += [
+			`@('.'->MakeAbsolute())/Utilities`->MakeAbsolute(),
+			`@(CMakeIntermediateDirectory)/External_CMake/Utilities`->MakeAbsolute()
+		]
+		SystemSearchPath += [
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities/std`->MakeAbsolute(),
+			`@('../../../../External/CMake'->MakeAbsolute())/Utilities`->MakeAbsolute()
+		]
+		PreprocessorDefines += []
+		CLanguage "GNU11"
+	}
+	Property.MalterlibTargetNameType "Normal"
+	Compile.AllowNonExisting true
+	Target.Group "External/CMake"
+	{
+		!!Target.Group undefined
+	}
+	Target.Type "ConsoleExecutable"
+	Target.BaseName "CMake_pseudo_plog_converter"
+	Target.FileExtension ""
+	Target.BaseFileName "plog-converter"
+	%Group "Tests"
+	{
+		%File `@('../../../../External/CMake'->MakeAbsolute())/Tests/RunCMake/pseudo_plog_converter.c`
 		{
 			Compile.Type "C"
 		}
