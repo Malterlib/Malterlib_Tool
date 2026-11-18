@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "Malterlib_Tool_App_MTool_Main.h"
+#include "Malterlib_Tool_App_MTool_BuildServerHelpers.h"
 #include <Mib/Cryptography/UUID>
 
 namespace
@@ -272,8 +273,15 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 	if (_Params.f_FindEqual("ProtectedDirs"))
 	{
 		CStr ProtectDirsStr = _Params["ProtectedDirs"];
+		// fg_GetStrSep trims each entry, so a space at the end of an entry cannot be part of the directory name.
 		while (!ProtectDirsStr.f_IsEmpty())
-			ProtectDirs.f_Insert(CFile::fs_GetMalterlibPath(fg_GetStrSep(ProtectDirsStr, ";")));
+		{
+			CStr ProtectDir = CFile::fs_GetMalterlibPath(fg_GetStrSep(ProtectDirsStr, ";"));
+			if (NMib::NTool::fg_IsMalformedExtendedLengthPath(ProtectDir))
+				DError(CStr::CFormat("Invalid ProtectedDirs entry '{}'. Use an absolute path such as '/build/Symbols' on POSIX or 'C:/Build/Symbols' on Windows") << ProtectDir);
+
+			ProtectDirs.f_Insert(fg_Move(ProtectDir));
+		}
 	}
 	if (_Params.f_FindEqual("ExtraUploads"))
 	{
@@ -324,22 +332,17 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 				if (NFile::CFile::fs_FileExists(OriginalParam, EFileAttrib_Directory))
 				{
 					bDirectory = true;
-					bool bProtected = false;
-					for (auto iProtected = ProtectDirs.f_GetIterator(); iProtected; ++iProtected)
-					{
-						if (OriginalParam.f_StartsWithNoCase(*iProtected))
-						{
-							bProtected = true;
-							break;
-						}
-					}
-					if (bProtected)
+					if (NMib::NTool::fg_IsInProtectedDirectory(Param, ProtectDirs))
 					{
 						//DConOut("Protected Param: {}" DNewLine, Param);
+						// MTool forwards the original argument. Use a fully qualified path that names the same directory on the client and the runner.
 						Params.f_Insert(Param);
 
 						continue;
 					}
+
+					// Include shared or potentially empty directories in ProtectedDirs. The runner cannot fetch an empty directory from the build store.
+					// Copying a changed directory back from the store can delete files that another build added locally after the upload.
 					bRecursive = true;
 					SearchForParam += "/*";
 				}
@@ -381,6 +384,7 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 					RemoteFile.m_RemoteFiles.f_Insert(RemoteFileName);
 				}
 
+				// Expansion drops a final "/.". If the tool distinguishes "dir/." from "dir", include the directory in ProtectedDirs.
 				Param = CFile::fs_AppendPath(DestinationDir, CFile::fs_GetFile(OriginalParam));
 				auto &Uploaded = UploadedFiles[Param];
 				Uploaded.m_Path = OriginalParam;
