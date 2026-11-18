@@ -71,6 +71,10 @@ namespace
 		while (CFile::fs_FileExists(TempFile))
 			ChangeSemaphore.f_WaitTimeout(1.0);
 
+		// The runner tries to delete the sync file even if it cannot write the reply. The error in the runner's log includes the sync file's path.
+		if (!CFile::fs_FileExists(OutputFile, EFileAttrib_File))
+			DError(CStr::CFormat("MTool could not find the reply file for {}. Search the build runner's log for '{}'") << _Command << TempFile);
+
 		CStr Output = CFile::fs_ReadStringFromFile(CStr(OutputFile));
 		CFile::fs_DeleteFile(OutputFile);
 
