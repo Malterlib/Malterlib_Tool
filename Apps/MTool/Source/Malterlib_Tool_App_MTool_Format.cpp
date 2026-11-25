@@ -826,12 +826,25 @@ namespace NMib::NTool::NFormat
 		{
 			CStr m_Error;
 			bool m_bCancelled = false;
+			bool m_bOpenedForEdit = false;
 		};
 
 		auto Formatted = fg_ApplyCodeFormattingEdits(Snapshot, Analysis.m_Edits);
 		auto Written = co_await
 			(
-				g_Dispatch(mp_pBlockingActors->f_Next()) / [Path = _Job.m_Path, Snapshot, Formatted, pCancelled = _Job.m_pCancelled, pStopped = _Job.m_pStopped]() -> CWritten
+				g_Dispatch(mp_pBlockingActors->f_Next()) /
+				[
+					Path = _Job.m_Path
+					, Root = _Job.m_Root
+					, Snapshot
+					, Formatted
+					, pCancelled = _Job.m_pCancelled
+					, pStopped = _Job.m_pStopped
+					, pWorkspace = _Job.m_pPerforceWorkspace
+					, ProjectRoot = _Job.m_ProjectRoot
+					, pPerforceEnvironment = _Job.m_pPerforceEnvironment
+				]
+				() -> CWritten
 				{
 					auto fCancelled = [&]
 						{
@@ -863,43 +876,115 @@ namespace NMib::NTool::NFormat
 
 					auto Attributes = CFile::fs_GetAttributes(Path);
 
-					// The staging file is this run's own: a fresh name, created only where none exists, so nothing a user keeps
-					// beside the file is overwritten or removed.
-					CStr Temporary = "{}.mtool-format-{}"_f << Path << NCryptography::fg_FastRandomID(12);
-					bool bCreated = false;
-
-					auto Cleanup = g_OnScopeExitCatch / [&Temporary, &bCreated]
+					// A rename can replace an unopened Perforce file without recording the edit, so open it first. The macOS
+					// immutable flag and Windows read-only attribute also prevent replacement.
+#if defined(DPlatformFamily_macOS) || defined(DPlatformFamily_Windows)
+					constexpr bool c_bReadOnlyStopsReplace = true;
+#else
+					constexpr bool c_bReadOnlyStopsReplace = false;
+#endif
+					bool bOpenedForEdit = false;
+					bool bReadOnly = !CFile::fs_IsFileWritable(Attributes);
+#ifdef DPlatformFamily_macOS
+					// Reject an immutable file before contacting Perforce, since p4 edit can clear the flag.
+					if (Attributes & EFileAttrib_ReadOnly)
+						return {.m_Error = "is read-only"};
+#endif
+					if (bReadOnly)
+					{
+						try
 						{
-							if (bCreated && CFile::fs_FileExists(Temporary, EFileAttrib_File))
-								CFile::fs_DeleteFile(Temporary);
+							if (pWorkspace)
+							{
+								pWorkspace->f_OpenForEdit(Path);
+								bOpenedForEdit = true;
+							}
+							else if (ProjectRoot && pPerforceEnvironment && !CFile::fs_FileExists(Root / ".git"))
+							{
+								// Search for .p4config only within the project. P4PORT can name a command, so config outside
+								// the project must not participate.
+								auto const &Settings = *pPerforceEnvironment;
+								if (auto pClient = NPerforce::CPerforceClientThrow::fs_GetFromP4Config(Path, Settings.m_Environment, Settings.m_Registry, ProjectRoot))
+								{
+									auto Spelling = CPerforceRootSpelling::fs_Find(CFile::fs_GetPath(Path), pClient->f_GetClientRoot());
+									pClient->f_OpenForEdit(NPerforce::CPerforceClient::fs_EscapeFileName(Spelling.f_ServerPath(Path)));
+									bOpenedForEdit = true;
+								}
+							}
+						}
+						catch (NException::CException const &_Exception)
+						{
+							return {.m_Error = "is read-only and could not be opened for edit in Perforce: {}"_f << _Exception.f_GetErrorStr()};
+						}
+					}
+
+					// The Perforce open survives a failed write, so report it even on failure.
+					auto fReplace = [&]() -> CWritten
+						{
+							if (bOpenedForEdit)
+								Attributes = CFile::fs_GetAttributes(Path);
+
+							// Check the read-only attribute before creating the staging file, which would inherit it.
+							if (c_bReadOnlyStopsReplace && (Attributes & EFileAttrib_ReadOnly))
+								return {.m_Error = "is read-only"};
+
+							// The staging file is this run's own: a fresh name, created only where none exists, so nothing a user keeps
+							// beside the file is overwritten or removed.
+							CStr Temporary = "{}.mtool-format-{}"_f << Path << NCryptography::fg_FastRandomID(12);
+							bool bCreated = false;
+
+							auto Cleanup = g_OnScopeExitCatch / [&Temporary, &bCreated]
+								{
+									if (bCreated && CFile::fs_FileExists(Temporary, EFileAttrib_File))
+										CFile::fs_DeleteFile(Temporary);
+								}
+							;
+
+							{
+								CFile File;
+								// Keep the staging file private until it inherits the original file's permissions.
+								File.f_Open(Temporary, EFileOpen_Write | EFileOpen_DontOpenExisting, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_UserWrite);
+								bCreated = true;
+								File.f_Write(Formatted.f_GetStr(), Formatted.f_GetLen());
+								File.f_Close();
+							}
+
+							// Copy supported file attributes. ACLs, extended attributes and ownership are not preserved.
+							CFile::fs_SetAttributes(Temporary, Attributes | EFileAttrib_UnixAttributesValid);
+							if (auto Changed = fChanged())
+								return {.m_Error = Changed};
+
+							if (fCancelled())
+								return {.m_bCancelled = true};
+
+							CFile::fs_RenameFile(Temporary, Path);
+							bCreated = false;
+
+							return {};
 						}
 					;
 
+					CWritten Written;
+					try
 					{
-						CFile File;
-						// Readable by its owner alone until it takes the file's permissions, which can be as private.
-						File.f_Open(Temporary, EFileOpen_Write | EFileOpen_DontOpenExisting, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_UserWrite);
-						bCreated = true;
-						File.f_Write(Formatted.f_GetStr(), Formatted.f_GetLen());
-						File.f_Close();
+						Written = fReplace();
 					}
+					catch (NException::CException const &_Exception)
+					{
+						if (!bOpenedForEdit)
+							throw;
 
-					// The permission bits only apply when marked valid. Out of scope by decision: an access control list, extended
-					// attributes and the owner are not carried over to the replacement, which git keeps none of in a checkout.
-					CFile::fs_SetAttributes(Temporary, Attributes | EFileAttrib_UnixAttributesValid);
-					if (auto Changed = fChanged())
-						return {.m_Error = Changed};
+						Written.m_Error = _Exception.f_GetErrorStr();
+					}
+					Written.m_bOpenedForEdit = bOpenedForEdit;
 
-					if (fCancelled())
-						return {.m_bCancelled = true};
-
-					CFile::fs_RenameFile(Temporary, Path);
-					bCreated = false;
-
-					return {};
+					return Written;
 				}
 			)
 		;
+		if (Written.m_bOpenedForEdit)
+			Result.m_Report += "{}: opened for edit in Perforce\n"_f << _Job.m_Path;
+
 		if (Written.m_bCancelled)
 			Result.m_Outcome = EFormatOutcome::mc_Unchanged;
 		else if (Written.m_Error)
@@ -909,6 +994,44 @@ namespace NMib::NTool::NFormat
 		}
 
 		co_return Result;
+	}
+
+	CFormatPerforceWorkspace::CFormatPerforceWorkspace(CStr const &_Root, NPerforce::CPerforceIgnore::CSettings const &_Settings, TCMap<CStr, CStr> const &_Environment)
+		: mp_Root(_Root)
+		, mp_Settings(_Settings)
+		, mp_Environment(_Environment)
+	{
+	}
+
+	// Call f_Close before releasing the workspace. Its last reference may go away on an actor that cannot block.
+	CFormatPerforceWorkspace::~CFormatPerforceWorkspace()
+	{
+		DMibCheck(!mp_pClient);
+	}
+
+	// May block on the server. Throws if the file cannot be opened.
+	void CFormatPerforceWorkspace::f_OpenForEdit(CStr const &_Path)
+	{
+		DMibLock(mp_Lock);
+
+		// Use the root's settings even when mib runs from another directory.
+		if (!mp_pClient)
+		{
+			TCUniquePointer<NPerforce::CPerforceClientThrow> pClient = fg_Construct(NPerforce::CPerforceClient::fs_GetConnectionInfo(mp_Root, mp_Settings, mp_Environment));
+			pClient->f_Login(CStr(), mp_Root);
+			mp_Spelling = CPerforceRootSpelling::fs_Find(mp_Root, pClient->f_GetClientRoot());
+			mp_pClient = fg_Move(pClient);
+		}
+
+		// Escape file spec metacharacters so p4 opens the literal path.
+		mp_pClient->f_OpenForEdit(NPerforce::CPerforceClient::fs_EscapeFileName(mp_Spelling.f_ServerPath(_Path)));
+	}
+
+	// Call on a blocking actor after all jobs that can open files have finished.
+	void CFormatPerforceWorkspace::f_Close()
+	{
+		DMibLock(mp_Lock);
+		mp_pClient.f_Clear();
 	}
 
 	// p4 matches paths using the client spec's root spelling. Keep a project path already under that root, including a
@@ -2414,7 +2537,10 @@ namespace NMib::NTool::NFormat
 		Job.m_Mode = mp_Options.m_Mode;
 		Job.m_pCancelled = mp_Options.m_pCancelled;
 		Job.m_pStopped = mp_pStopped;
+		Job.m_pPerforceWorkspace = _Selection.m_pPerforceWorkspace;
 		Job.m_bDecodedIsText = _Selection.m_bDecodedIsText;
+		Job.m_ProjectRoot = mp_Options.m_ProjectRoot;
+		Job.m_pPerforceEnvironment = mp_Options.m_pPerforceEnvironment;
 		if (mp_Options.m_PatchRoot)
 			Job.m_PatchRoot = mp_Options.m_PatchRoot;
 		else if (_Root.f_StartsWith(_WorkingDirectory + "/"))
@@ -3162,8 +3288,36 @@ namespace NMib::NTool::NFormat
 
 	TCFuture<CFormatRunResult> fg_RunFormat(TCVector<CFormatSelection> _Selections, CFormatOptions _Options, CFormatSink _Sink)
 	{
+		TCVector<TCSharedPointer<CFormatPerforceWorkspace>> Workspaces;
+		for (auto const &Selection : _Selections)
+		{
+			if (Selection.m_pPerforceWorkspace)
+				Workspaces.f_Insert(Selection.m_pPerforceWorkspace);
+		}
+
+		// Close clients after the last job, including when the run exits early.
 		TCActor<CFormatRun> Run = fg_ConstructActor<CFormatRun>(fg_Move(_Options));
-		auto DestroyRun = co_await fg_AsyncDestroy(Run);
+		auto DestroyRun = co_await fg_AsyncDestroy
+			(
+				[Run, Workspaces]() -> TCFuture<void>
+				{
+					auto Destroyed = Run;
+					auto Closed = Workspaces;
+					auto Result = co_await fg_Move(Destroyed).f_Destroy().f_Wrap();
+					co_await
+						(
+							g_Dispatch(fg_BlockingActor()) / [Closed]
+							{
+								for (auto const &pWorkspace : Closed)
+									pWorkspace->f_Close();
+							}
+						)
+					;
+
+					co_return fg_Move(Result);
+				}
+			)
+		;
 
 		co_return co_await Run(&CFormatRun::f_Run, fg_Move(_Selections), fg_Move(_Sink));
 	}

@@ -11,6 +11,7 @@
 #include <Mib/Function/Function>
 #include <Mib/Git/Ignore>
 #include <Mib/Perforce/Ignore>
+#include <Mib/Perforce/Wrapper>
 
 namespace NMib::NTool::NFormat
 {
@@ -43,6 +44,31 @@ namespace NMib::NTool::NFormat
 		NStr::CStr m_ServerRoot; // Project root spelled as the client maps it.
 	};
 
+	// Project .p4config lookup uses the same environment and registry settings as generation.
+	struct CFormatPerforceEnvironment
+	{
+		NContainer::TCMap<NStr::CStr, NStr::CStr> m_Environment;
+		NPerforce::CPerforceIgnore::CRegistrySettings m_Registry;
+	};
+
+	// Jobs for one root share a client that connects on its first open for edit.
+	struct CFormatPerforceWorkspace
+	{
+		CFormatPerforceWorkspace(NStr::CStr const &_Root, NPerforce::CPerforceIgnore::CSettings const &_Settings, NContainer::TCMap<NStr::CStr, NStr::CStr> const &_Environment);
+		~CFormatPerforceWorkspace();
+
+		void f_OpenForEdit(NStr::CStr const &_Path);
+		void f_Close();
+
+	private:
+		NThread::CMutual mp_Lock;          // Serializes use of the Perforce client.
+		NStr::CStr mp_Root;
+		NPerforce::CPerforceIgnore::CSettings mp_Settings;
+		NContainer::TCMap<NStr::CStr, NStr::CStr> mp_Environment;
+		NStorage::TCUniquePointer<NPerforce::CPerforceClientThrow> mp_pClient;
+		CPerforceRootSpelling mp_Spelling; // Project and workspace spellings of mp_Root.
+	};
+
 	struct CFormatJob
 	{
 		bool f_IsCancelled() const;
@@ -70,6 +96,10 @@ namespace NMib::NTool::NFormat
 		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pCancelled;                   // Once set, the file is left unwritten.
 		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pStopped;                     // The run's own m_pCancelled, set when its selection fails.
 		NStr::CStr m_PatchRoot;                                                            // With m_bResolveSettings, what patch paths are relative to, when not m_Root.
+		NStorage::TCSharedPointer<CFormatPerforceWorkspace> m_pPerforceWorkspace;          // Open read-only files here. Without a workspace, consult project .p4config outside Git.
+		NStr::CStr m_ProjectRoot;                                                          // Build system base directory. Empty for standalone formatting.
+		// Settings for .p4config lookup under m_ProjectRoot.
+		NStorage::TCSharedPointer<CFormatPerforceEnvironment const> m_pPerforceEnvironment;
 	};
 
 	struct CFormatJobResult
@@ -273,6 +303,9 @@ namespace NMib::NTool::NFormat
 		umint m_nSlowest = 0;                                            // How many of the files that took the longest the run reports.
 		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pCancelled; // Once set, no further file is scheduled or written.
 		NStr::CStr m_PatchRoot;                                          // Patch paths are relative to it; empty: the file's repository, or the working directory holding it.
+		NStr::CStr m_ProjectRoot;                                        // Upper bound for .p4config discovery. Empty for standalone formatting.
+		// Settings for .p4config lookup within m_ProjectRoot.
+		NStorage::TCSharedPointer<CFormatPerforceEnvironment const> m_pPerforceEnvironment;
 	};
 
 	struct CFormatSummary
@@ -310,11 +343,12 @@ namespace NMib::NTool::NFormat
 		NContainer::TCVector<NStr::CStr> m_Files;
 		NContainer::TCVector<NStr::CStr> m_Patterns;
 		bool m_bRecursive = false;
-		bool m_bNestedRepositories = false;                                      // A recursive walk also enters the repositories checked out where the one around them ignores them.
-		bool m_bOwnRepository = false;                                           // A recursive walk enters no repository below the one it starts in, ignored or not.
-		NStorage::TCSharedPointer<NPerforce::CPerforceIgnore> m_pPerforceIgnore; // Of the working directory when it is a Perforce root, whose P4IGNORE a walk follows
-		NContainer::TCSet<NStr::CStr> m_ExcludedDirectories;                     // A recursive walk enters none of them.
-		bool m_bDecodedIsText = false;                                           // Passed to jobs as CFormatJob::m_bDecodedIsText.
+		bool m_bNestedRepositories = false;                                       // A recursive walk also enters the repositories checked out where the one around them ignores them.
+		bool m_bOwnRepository = false;                                            // A recursive walk enters no repository below the one it starts in, ignored or not.
+		NStorage::TCSharedPointer<NPerforce::CPerforceIgnore> m_pPerforceIgnore;  // Of the working directory when it is a Perforce root, whose P4IGNORE a walk follows
+		NContainer::TCSet<NStr::CStr> m_ExcludedDirectories;                      // A recursive walk enters none of them.
+		NStorage::TCSharedPointer<CFormatPerforceWorkspace> m_pPerforceWorkspace; // Shared Perforce client for jobs in this selection's root.
+		bool m_bDecodedIsText = false;                                            // Passed to jobs as CFormatJob::m_bDecodedIsText.
 	};
 
 	// One run over every selection: the trees are walked in parallel, a selection's files
