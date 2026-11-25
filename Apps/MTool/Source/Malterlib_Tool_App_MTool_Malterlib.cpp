@@ -146,6 +146,22 @@ CEJsonOrdered::CKeyValue CTool_Malterlib::fs_CachedEnvironmentOption(bool _bDefa
 	;
 }
 
+CEJsonOrdered::CKeyValue CTool_Malterlib::fs_RepoNameFilterOption()
+{
+	return "RepoName?"_o=
+		{
+			"Names"_o= _o["--repo-name", "-n"]
+			, "Type"_o= _o[""]
+			, "Default"_o= _o["*"]
+			, "Description"_o= "Only run command on repositories whose name matches one of these wildcards, as -n 'SharedPackages/*,.'; '*' by default.\n"
+			"The name is the repository's path relative to the root, and '.' for the root itself.\n"
+			"Takes a wildcard, or several separated by commas, where a backslash escapes the next character, as '\\,' for a comma of a wildcard.\n"
+			"A JSON array of wildcards works too, with the wildcards as JSON strings, where a comma needs no escape.\n"
+			"When the option is repeated, the last one is used. An empty filter, such as '' or '[]', matches no repository.\n"
+		}
+	;
+}
+
 // Runs the command on the build system, which runs to completion
 auto CTool_Malterlib::f_RunBuildSystem
 	(
