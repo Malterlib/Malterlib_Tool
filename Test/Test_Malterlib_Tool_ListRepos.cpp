@@ -103,10 +103,11 @@ namespace NMib::NTool
 
 			auto fListPaths = [](CStr const &_Output) -> TCVector<CStr>
 				{
+					// Treat missing JSON as a failed comparison, including when the expected list is empty.
 					TCVector<CStr> Paths;
 					auto iJson = _Output.f_Find("[");
 					if (iJson < 0)
-						return Paths;
+						return {"<no JSON output>"};
 
 					for (auto &Repository : CEJsonOrdered::fs_FromString(_Output.f_Extract(iJson), "list-repos").f_Array())
 						Paths.f_Insert(Repository["Path"].f_String());
@@ -120,6 +121,27 @@ namespace NMib::NTool
 			DMibExpect(RootOnly, ==, (TCVector<CStr>{"."}));
 			auto WithoutRoot = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "--repo-name", "Repos/*"}));
 			DMibExpect(WithoutRoot, ==, (TCVector<CStr>{"Repos/A", "Repos/B", "Repos/C"}));
+			auto OneCharacter = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos/?"}));
+			DMibExpect(OneCharacter, ==, (TCVector<CStr>{"Repos/A", "Repos/B", "Repos/C"}));
+			auto TwoCharacters = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos/??"}));
+			DMibExpect(TwoCharacters, ==, (TCVector<CStr>{}));
+
+			auto Several = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "[\"Repos/A\", \"Repos/C\"]"}));
+			DMibExpect(Several, ==, (TCVector<CStr>{"Repos/A", "Repos/C"}));
+			auto WithRoot = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "--repo-name", "[\"Repos/B\", \".\"]"}));
+			DMibExpect(WithRoot, ==, (TCVector<CStr>{".", "Repos/B"}));
+			auto Overlapping = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "[\"Repos/*\", \"Repos/A\"]"}));
+			DMibExpect(Overlapping, ==, (TCVector<CStr>{"Repos/A", "Repos/B", "Repos/C"}));
+			auto None = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "[\"Repos/D\", \"Other/*\"]"}));
+			DMibExpect(None, ==, (TCVector<CStr>{}));
+
+			// An escaped comma belongs to the wildcard itself.
+			auto SeparatedByCommas = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos/A,Repos/C"}));
+			DMibExpect(SeparatedByCommas, ==, (TCVector<CStr>{"Repos/A", "Repos/C"}));
+			auto Escaped = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos\\/A"}));
+			DMibExpect(Escaped, ==, (TCVector<CStr>{"Repos/A"}));
+			auto EscapedComma = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos/A\\,Repos/C"}));
+			DMibExpect(EscapedComma, ==, (TCVector<CStr>{}));
 
 			// A repository that isn't cloned yet is listed with its pin
 			CFile::fs_RenameFile(Checkout.f_Repository("B"), Repo.m_Root / "MovedB");
@@ -129,6 +151,57 @@ namespace NMib::NTool
 			CFile::fs_RenameFile(Repo.m_Root / "MovedB", Checkout.f_Repository("B"));
 			DMibExpect(NotCloned, ==, (TCVector<CStr>{".", "Repos/A", "Repos/B", "Repos/C"}));
 			DMibExpect(OnBranch, ==, (TCVector<CStr>{".", "Repos/A", "Repos/C"}));
+
+			// An empty filter represents a script that selected zero repositories.
+			for (auto &Filter : TCVector<CStr>{"[]", ""})
+			{
+				DMibTestPath("EmptyFilter '{}'"_f << Filter);
+				auto Listed = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", Filter}));
+				DMibExpect(Listed, ==, (TCVector<CStr>{}));
+			}
+
+			auto Branched = co_await Checkout.f_Mib({"branch", "--force", "Filtered", "-n", "[]"});
+			DMibExpect(Branched.m_ExitCode, ==, 0);
+			for (auto &Name : TCVector<CStr>{".", "Repos/A", "Repos/B", "Repos/C"})
+			{
+				DMibTestPath("NotBranched '{}'"_f << Name);
+				CStr Branch = co_await Checkout.f_GitIn(Name == "." ? Repo.m_Path : Repo.m_Path / Name, {"branch", "--show-current"});
+				DMibExpect(Branch, ==, "main");
+			}
+
+			// Start from another branch so the test can detect an unintended switch to the default branch.
+			co_await Checkout.f_MibSucceeds({"branch", "Feature"});
+			auto Unbranched = co_await Checkout.f_Mib({"unbranch", "-n", "[]"});
+			DMibExpect(Unbranched.m_ExitCode, ==, 0);
+			for (auto &Name : TCVector<CStr>{".", "Repos/A", "Repos/B", "Repos/C"})
+			{
+				DMibTestPath("NotUnbranched '{}'"_f << Name);
+				CStr Branch = co_await Checkout.f_GitIn(Name == "." ? Repo.m_Path : Repo.m_Path / Name, {"branch", "--show-current"});
+				DMibExpect(Branch, ==, "Feature");
+			}
+			co_await Checkout.f_MibSucceeds({"unbranch"});
+
+			auto BranchedWithBase = co_await Checkout.f_Mib({"branch", "--force", "Filtered", "--base-branch", "main", "-n", "[]"});
+			DMibExpect(BranchedWithBase.m_ExitCode, ==, 0);
+			auto BranchedOnItself = co_await Checkout.f_Mib({"branch", "Filtered", "--base-branch", "Filtered", "-n", "[]"});
+			DMibExpect(BranchedOnItself.m_ExitCode, ==, 0);
+			DMibExpectFalse(CFile::fs_FileExists(Repo.m_Path / ".malterlib-base"));
+
+			// The implicit root matches '.' even without a Repository definition.
+			{
+				DMibTestPath("RootWithoutDefinition");
+				CStr Configuration = Checkout.f_Configuration({"A", "B"}, Nested, {});
+				auto iFirstRepository = Configuration.f_Find("%Repository \"A\"");
+				DMibAssert(iFirstRepository, >=, 0);
+				Repo.f_Write("Test.MBuildSystem", Configuration.f_Extract(iFirstRepository));
+
+				auto WithRoot = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "[\"Repos/B\", \".\"]"}));
+				DMibExpect(WithRoot, ==, (TCVector<CStr>{".", "Repos/B"}));
+				auto WithoutRoot = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "Repos/*"}));
+				DMibExpect(WithoutRoot, ==, (TCVector<CStr>{"Repos/A", "Repos/B", "Repos/C"}));
+				auto Empty = fListPaths(co_await Checkout.f_MibSucceeds({"list-repos", "--json", "-n", "[]"}));
+				DMibExpect(Empty, ==, (TCVector<CStr>{}));
+			}
 
 			co_return {};
 		};
