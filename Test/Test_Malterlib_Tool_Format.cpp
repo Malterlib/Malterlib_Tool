@@ -3,7 +3,27 @@
 
 #include "Malterlib_Tool_TestHelpers.h"
 
+#include <Mib/Concurrency/AsyncDestroy>
 #include <Mib/String/Appender>
+
+// The Perforce headers use Malterlib's types without their namespaces.
+namespace NMib::NPerforce
+{
+	using namespace NMib::NStr;
+	using namespace NMib::NContainer;
+	using namespace NMib::NStorage;
+	using namespace NMib::NFunction;
+	using namespace NMib::NConcurrency;
+	using namespace NMib::NEncoding;
+}
+
+#include <Mib/Perforce/TestServer>
+#include <Mib/Perforce/Wrapper>
+
+#ifndef DPlatformFamily_Windows
+#	include <sys/stat.h>
+#	include <unistd.h>
+#endif
 
 namespace NMib::NTool
 {
@@ -60,6 +80,25 @@ namespace NMib::NTool
 				auto Result = co_await Repo.f_Tool({"Format", "--no-color", "-C", Repo.m_Path, "--pattern", "src/*.cpp"});
 				DMibExpect(Result.m_ExitCode, ==, 2u);
 				DMibExpect(Result.f_GetCombinedOut().f_Find("No files matched"), >=, 0);
+
+#ifndef DPlatformFamily_Windows
+				{
+					// A sole match still produces a diagnostic if its backslash name cannot be opened through the file API.
+					DMibTestPath("BackslashOnly");
+					CFile::fs_CreateDirectory(Repo.m_Path / "src");
+					CStr Backslashed = Repo.m_Path + "/src/Back\\slash.cpp";
+					DMibAssertTrue(fg_WriteNativeFile(Backslashed, ""));
+					auto RemoveBackslashed = g_OnScopeExit / [&]
+						{
+							unlink(Backslashed.f_GetStr());
+						}
+					;
+
+					auto Only = co_await Repo.f_Tool({"Format", "--no-color", "-C", Repo.m_Path, "--pattern", "src/*.cpp"});
+					DMibExpect(Only.m_ExitCode, ==, 2u);
+					DMibExpect(Only.f_GetCombinedOut().f_Find("Back\\slash.cpp: not checked"), >=, 0);
+				}
+#endif
 
 				co_return {};
 			};
@@ -1587,6 +1626,41 @@ namespace NMib::NTool
 				DMibExpect(CFile::fs_ReadStringFromFile(Repo.m_Path / "Source.cpp", true), ==, gc_Unformatted);
 			}
 
+#ifndef DPlatformFamily_Windows
+			// Reading this FIFO would block until a writer opens it.
+			DMibAssert(mkfifo((Repo.m_Path / "Pipe.cpp").f_GetStr(), 0600), ==, 0);
+#endif
+
+			{
+				// Both commands must honor P4IGNORE and skip nested repositories.
+				DMibTestPath("Validate");
+				auto Result = co_await Repo.f_Tool
+					(
+						{
+							"validate"
+							, "--skip-update"
+							, "--no-color"
+							, "--build-system"
+							, Repo.m_Path / "Test.MBuildSystem"
+							, "--output-directory"
+							, Repo.m_Root / "output"
+							, "--no-use-user-settings"
+							, "--no-use-cached-environment"
+						}
+						, true
+					)
+				;
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("No repository sets Repository.Format"), <, 0);
+				DMibExpect(Output.f_Find("Source.cpp:"), >=, 0);
+				DMibExpect(Output.f_Find("in 2 formatted file(s)"), >=, 0);
+				DMibExpect(Output.f_Find("generated"), <, 0);
+				DMibExpect(Output.f_Find("Ignored"), <, 0);
+				DMibExpect(Output.f_Find("Lib"), <, 0);
+				DMibExpect(Output.f_Find("Unknown"), <, 0);
+			}
+
 			{
 				DMibTestPath("Format");
 				auto Result = co_await fFormat({});
@@ -1612,6 +1686,238 @@ namespace NMib::NTool
 				auto Result = co_await fFormat({"--check"});
 				DMibExpect(Result.m_ExitCode, ==, 0u);
 				DMibExpect(Result.f_GetCombinedOut().f_Find("No repository sets Repository.Format"), >=, 0);
+			}
+
+			{
+				// A Perforce base requires a root even when there are no other validation jobs.
+				DMibTestPath("PerforceBaseWithoutRoot");
+				auto Result = co_await Repo.f_Tool
+					(
+						{
+							"validate"
+							, "--perforce-base"
+							, "@1"
+							, "--skip-update"
+							, "--no-color"
+							, "--build-system"
+							, Repo.m_Path / "Test.MBuildSystem"
+							, "--output-directory"
+							, Repo.m_Root / "output"
+							, "--no-use-user-settings"
+							, "--no-use-cached-environment"
+						}
+						, true
+					)
+				;
+				DMibExpect(Result.m_ExitCode, ==, 2u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("--perforce-base gives the base of a Perforce root, and none is validated"), >=, 0);
+			}
+
+			co_return {};
+		};
+
+		// Use a real workspace to compare opened files and synced revisions against a changelist.
+		DMibTestSuite("PerforceRootWorkspace") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing mib format and validate in the workspace of a Perforce root");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's workspace: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			TCVector<CPerforceFile> FirstFiles{{"Opened.cpp", gc_Formatted}, {"Changed.cpp", gc_Formatted}, {"Unopened.cpp", gc_Formatted}};
+			TCVector<CPerforceFile> SecondFiles{{"Changed.cpp", gc_Formatted + "\nint  g_Changed;\n"}};
+			TCVector<CStr> OpenedFiles{"Opened.cpp"};
+
+			// Keep the revision's UTF-8 BOM. Outside Windows, p4 diff sees CRLF as a change on every line of this LF
+			// workspace.
+			FirstFiles.f_Insert({"Signed.cpp", "\xEF\xBB\xBFint  g_Old;\n"});
+			FirstFiles.f_Insert({"Crlf.cpp", "int  g_Old;\n"});
+			OpenedFiles.f_Insert({"Signed.cpp", "Crlf.cpp"});
+
+			// Unreadable input exposes any attempt to validate a file with no applicable validator.
+			FirstFiles.f_Insert({"Excluded/Large.dat", "old\n"});
+			SecondFiles.f_Insert({"Excluded/Large.dat", "new\n"});
+			OpenedFiles.f_Insert("Excluded/Large.dat");
+
+			// A blank context line still counts toward the diff hunk range.
+			FirstFiles.f_Insert({"Blank.cpp", "int g_A;\n\nint g_B;\n"});
+			OpenedFiles.f_Insert("Blank.cpp");
+
+			int64 FirstChangelist = co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), FirstFiles, CStr("Add the sources"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), SecondFiles, CStr("Change the sources"));
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path, OpenedFiles]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						for (auto const &File : OpenedFiles)
+							Client.f_OpenForEdit(NPerforce::CPerforceClient::fs_EscapeFileName(Workspace / File));
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration + "\n[Excluded/**]\nmax_line_length = off\n");
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			Repo.f_WriteWorkspaceText("Opened.cpp", gc_Formatted + "\nint  g_Opened;\n");
+			Repo.f_WriteWorkspaceText("Signed.cpp", "\xEF\xBB\xBFint  g_Old;\nint  g_New;\n");
+			Repo.f_Write("Crlf.cpp", "int  g_Old;\r\nint  g_New;\r\n");
+			Repo.f_WriteWorkspaceText("Excluded/Large.dat", "changed\n");
+			Repo.f_WriteWorkspaceText("Blank.cpp", "int g_A;\n\nint g_B;\nint  g_C;\n");
+
+			// Simulate an unopened workspace edit and restore the write protection.
+			Repo.f_Write("Unopened.cpp", gc_Unformatted);
+			for (auto pName : {"Changed.cpp", "Unopened.cpp"})
+			{
+				auto Path = Repo.m_Path / pName;
+#ifdef DPlatformFamily_Windows
+				CFile::fs_SetAttributes(Path, CFile::fs_GetAttributes(Path) | EFileAttrib_ReadOnly);
+#else
+				CFile::fs_SetAttributes(Path, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_GroupRead | EFileAttrib_EveryoneRead);
+#endif
+			}
+
+			// Reject matching p4 commands to check what validation sends to the server.
+			// Invoke the script through a shell because Windows cannot launch it directly.
+			auto fRefuse = [&](CStr _Command, CStr _Text) -> TCUnsafeFuture<void>
+				{
+					CStr Script = Repo.m_Root / ("Refuse-{}.sh"_f << _Command);
+					CFile::fs_WriteStringToFile(Script, "#!/bin/sh\ncase \"$*\" in\n*{}*) echo \"Refused {}\"; exit 1;;\nesac\nexit 0\n"_f << _Text << _Command, false);
+					CFile::fs_SetAttributes(Script, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_UserWrite | EFileAttrib_UserExecute);
+
+					CStr Triggers = "Triggers:\n";
+					if (_Text)
+						Triggers += "\tRefuse command pre-user-{} \"%quote%{}%quote% %quote%{}%quote% %args%\"\n"_f << _Command << Repo.m_Shell << Script;
+
+					co_await
+						(
+							g_Dispatch(fg_BlockingActor())
+							/ [Connection, Triggers]()
+							{
+								NPerforce::CPerforceClientThrow Client(Connection);
+								Client.f_Login(CStr());
+								Client.f_SetTriggers(Triggers);
+							}
+							% "Failed to set the triggers"
+						)
+					;
+
+					co_return {};
+				}
+			;
+
+			auto fRun = [&](TCVector<CStr> _Params)
+				{
+					_Params.f_Insert
+						(
+							{
+								"--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+						)
+					;
+
+					return Repo.f_Tool(fg_Move(_Params), true);
+				}
+			;
+
+			{
+				DMibTestPath("ValidateStaged");
+				auto Result = co_await fRun({"validate", "--staged"});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Opened.cpp:8:"), >=, 0);
+				DMibExpect(Output.f_Find("Changed.cpp"), <, 0);
+				DMibExpect(Output.f_Find("Unopened.cpp"), <, 0);
+				DMibExpect(Output.f_Find("Signed.cpp:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Signed.cpp:1:"), <, 0);
+				DMibExpect(Output.f_Find("Crlf.cpp:2:"), >=, 0);
+#ifdef DPlatformFamily_Windows
+				DMibExpect(Output.f_Find("Crlf.cpp:1:"), <, 0);
+#else
+				DMibExpect(Output.f_Find("Crlf.cpp:1:"), >=, 0);
+#endif
+			}
+
+			{
+				DMibTestPath("ValidateBase");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << FirstChangelist)});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Changed.cpp:8:"), >=, 0);
+				DMibExpect(Output.f_Find("Opened.cpp"), <, 0);
+				DMibExpect(Output.f_Find("Unopened.cpp"), <, 0);
+			}
+
+			{
+				// Refuse the diff for an excluded file to catch an unnecessary comparison.
+				DMibTestPath("ValidateExcludedNotRead");
+				co_await fRefuse("diff", "Excluded");
+				auto Staged = co_await fRun({"validate", "--staged"});
+				co_await fRefuse("diff2", "Excluded");
+				auto Committed = co_await fRun({"validate", "--base", CStr("@{}"_f << FirstChangelist)});
+				co_await fRefuse("diff2", "");
+				DMibExpect(Staged.m_ExitCode, ==, 1u);
+				DMibExpect(Staged.f_GetCombinedOut().f_Find("Refused"), <, 0);
+				DMibExpect(Committed.m_ExitCode, ==, 1u);
+				DMibExpect(Committed.f_GetCombinedOut().f_Find("Refused"), <, 0);
+			}
+
+			{
+				// A server error reading the base revision must fail validation. A genuinely absent base selects every line.
+				DMibTestPath("ValidateBaseLookupFails");
+				co_await fRefuse("diff2", "@");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << FirstChangelist)});
+				co_await fRefuse("diff2", "");
+				DMibExpect(Result.m_ExitCode, ==, 2u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Refused diff2"), >=, 0);
+			}
+
+			{
+				DMibTestPath("ValidateBaseNotAChangelist");
+				auto Result = co_await fRun({"validate", "--base", "main"});
+				DMibExpect(Result.m_ExitCode, ==, 2u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("whose base is a changelist"), >=, 0);
+			}
+
+			{
+				// Exercise overflow with both an overlong number and a same-length number above the limit.
+				DMibTestPath("ValidateBaseBeyond64Bits");
+				for (CStr Base : {"@99999999999999999999", "@9223372036854775808"})
+				{
+					DMibTestPath(Base.f_GetLen() > 20 ? "MoreDigits" : "AsManyDigits");
+					auto Result = co_await fRun({"validate", "--base", Base});
+					DMibExpect(Result.m_ExitCode, ==, 2u);
+					DMibExpect(Result.f_GetCombinedOut().f_Find(CStr("which '{}' is not"_f << Base)), >=, 0);
+				}
 			}
 
 			co_return {};
@@ -1655,6 +1961,2202 @@ namespace NMib::NTool
 			DMibExpect(Output.f_Find("Source.cpp"), >=, 0);
 			DMibExpect(Output.f_Find("Ignored"), <, 0);
 			DMibExpect(Output.f_Find("0 unchanged, 1 would change"), >=, 0);
+
+			co_return {};
+		};
+
+		// Exercise staged comparisons where the file's type, encoding or comparison revision differs from its current depot
+		// head.
+		DMibTestSuite("PerforceRootRevisions") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing the revisions mib validate compares in a Perforce root");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of the revisions of a Perforce root: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			CStr LongLine = fg_Repeat("x", 200);
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			TCVector<CPerforceFile> FirstFiles;
+
+			// Workspace content changes in UTF-16.
+			FirstFiles.f_Insert({"Wide.txt", "a\n"});
+
+			// The synced revision is text, while the head is binary.
+			FirstFiles.f_Insert({"Retyped.cpp", "int  g_Retyped;\n"});
+
+			FirstFiles.f_Insert({"Blank.cpp", "int g_A;\n\nint g_B;\n"});
+
+			// Open the first revision while the workspace has the second.
+			FirstFiles.f_Insert({"Synced.cpp", "int  g_Old;\n"});
+
+			// Keep a workspace copy of the file opened for delete.
+			FirstFiles.f_Insert({"Deleted.cpp", "int g_Deleted;\n"});
+
+			// A formatter job precedes a line-length-only job in path order.
+			FirstFiles.f_Insert({"Ordered.cpp", "int g_A;\n"});
+			FirstFiles.f_Insert({"Ordered.txt", "a\n"});
+
+			// Use BOM-less UTF-8 in the workspace and depot.
+			FirstFiles.f_Insert({"Accented.cpp", "int  g_A; // caf\u00e9\n"});
+
+			FirstFiles.f_Insert({"Renamed.cpp", "int  g_Old;\n"});
+
+			// Compare revisions with different keyword expansions.
+			FirstFiles.f_Insert({"Keyword.cpp", "int  g_Id; // $Revision$\n"});
+
+			// p4 sync -K leaves keywords unexpanded in the workspace.
+			FirstFiles.f_Insert({"Unexpanded.cpp", "int  g_Id; // $Revision$\n"});
+
+			// Keep the workspace revision older than both the base and the subsequent edit.
+			FirstFiles.f_Insert({"Behind.cpp", "int  g_Old;\n"});
+
+			// Use bare CR as the line ending. p4 counts only LF.
+			FirstFiles.f_Insert({"MacLines.cpp", "int g_A;\rint g_B;\r"});
+			FirstFiles.f_Insert({"MacBase.cpp", "int g_A;\r"});
+
+			// Replacing bare CR with LF changes every p4 line.
+			FirstFiles.f_Insert({"CrToLf.cpp", "int  g_A;\rint g_B;\r"});
+
+			// Remove the final newline after an existing overlong line.
+			FirstFiles.f_Insert({"NoNewline.txt", "a\n" + LongLine + "\n"});
+
+			// Give the workspace an extra unopened edit to distinguish it from the synced revision.
+			FirstFiles.f_Insert({"LocalChange.cpp", "int g_A;\n"});
+
+			// An unexpanded keyword at the base resembles an expanded keyword in the later text.
+			FirstFiles.f_Insert({"Rekeyed.cpp", "int g_A; // $Id$\n"});
+			TCVector<CStr> TypeMap =
+				{
+					"text+k //Streams/Main/Keyword.cpp"
+					, "text+k //Streams/Main/Unexpanded.cpp"
+					, "utf16 //Streams/Main/WideType.txt"
+				}
+			;
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [AdminConnection, TypeMap]()
+					{
+						NPerforce::CPerforceClientThrow Client(AdminConnection);
+						Client.f_Login(CStr());
+						auto FirstTypeMap = TypeMap;
+						FirstTypeMap.f_Insert("text+k //Streams/Main/Rekeyed.cpp");
+						Client.f_SetTypeMap(FirstTypeMap);
+					}
+					% "Failed to set the type map"
+				)
+			;
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), FirstFiles, CStr("Add the sources"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Behind.cpp", "int g_Old;\n"}}, CStr("Fix a line"));
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+
+			NContainer::CByteVector BinaryContents;
+			for (uint8 Byte : {uint8(0), uint8(1), uint8(2), uint8(0)})
+				BinaryContents.f_Insert(Byte);
+
+			int64 BinaryChangelist = co_await
+				(
+					g_Dispatch(fg_BlockingActor()) / [Connection, Workspace = Repo.m_Path, BinaryContents, TypeMap, LongLine]() -> int64
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						int64 BinaryChangelist = 0;
+
+						// Exercise a binary base followed by text, and a synced text revision followed by a binary head.
+						{
+							CFile::fs_WriteFile(Workspace / "Became.cpp", BinaryContents);
+							Client.f_Add(Workspace / "Became.cpp");
+							Client.f_Submit(Workspace / "Became.cpp", "Add a binary file");
+							BinaryChangelist = Client.f_GetHeadChangelist(Workspace / "...");
+							Client.f_Delete(Workspace / "Became.cpp");
+							Client.f_Submit(Workspace / "Became.cpp", "Delete the binary file");
+							CFile::fs_WriteStringToFile(Workspace / "Became.cpp", "int  g_Became;\n", false);
+							Client.f_Add(Workspace / "Became.cpp");
+							Client.f_Submit(Workspace / "Became.cpp", "Add a text file in its place");
+
+							Client.f_Delete(Workspace / "Retyped.cpp");
+							Client.f_Submit(Workspace / "Retyped.cpp", "Delete the text file");
+							CFile::fs_WriteFile(Workspace / "Retyped.cpp", BinaryContents);
+							Client.f_Add(Workspace / "Retyped.cpp");
+							Client.f_Submit(Workspace / "Retyped.cpp", "Add a binary file in its place");
+
+							CFile::fs_WriteFile(Workspace / "Added.bin", BinaryContents);
+							Client.f_Add(Workspace / "Added.bin");
+						}
+
+						// Perforce's utf16 type uses native byte order without a BOM in the workspace.
+						{
+							CFile::fs_WriteFile(Workspace / "WideType.txt", fg_EncodeUTF16("\uFEFF" + LongLine + "\n", EEndian_Little));
+							Client.f_Add(Workspace / "WideType.txt");
+							Client.f_Submit(Workspace / "WideType.txt", "Add a UTF-16 file");
+						}
+
+						// Retype to text after the base so keyword-like content stays literal.
+						{
+							Client.f_Delete(Workspace / "Rekeyed.cpp");
+							Client.f_Submit(Workspace / "Rekeyed.cpp", "Delete the file with keywords");
+							Client.f_SetTypeMap(TypeMap);
+
+							CStr Long = fg_Repeat("x", 200);
+
+							CFile::fs_WriteStringToFile(Workspace / "Rekeyed.cpp", "int g_A; // $Id: " + Long + " $\n", false);
+							Client.f_Add(Workspace / "Rekeyed.cpp");
+							Client.f_Submit(Workspace / "Rekeyed.cpp", "Add it again as text");
+						}
+
+						Client.f_OpenForEdit(Workspace / "Wide.txt");
+						Client.f_OpenForEdit(Workspace / "Blank.cpp");
+						Client.f_OpenForEdit(Workspace / "Synced.cpp");
+						Client.f_Delete(Workspace / "Deleted.cpp");
+						Client.f_OpenForEdit(Workspace / "Ordered.cpp");
+						Client.f_OpenForEdit(Workspace / "Ordered.txt");
+						Client.f_OpenForEdit(Workspace / "Accented.cpp");
+						Client.f_OpenForEdit(Workspace / "Renamed.cpp");
+						Client.f_Move(Workspace / "Renamed.cpp", Workspace / "RenamedTo.cpp");
+
+						return BinaryChangelist;
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			// Syncing the second revision while the first is open schedules a resolve.
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Synced.cpp", "int g_Old;\n"}}, CStr("Fix a line"));
+
+			// The new file has no revision at the base changelist.
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Later.cpp", "int  g_Later;\n"}}, CStr("Add a file"));
+
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Keyword.cpp", "int  g_Id; // $Revision$\nint g_B;\n"}}
+					, CStr("Change a file with keywords")
+				)
+			;
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Behind.cpp", "int g_Old;\nint g_New;\n"}}, CStr("Add a line"));
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"MacBase.cpp", "int g_A;\rint  g_B;\r"}, {"LocalChange.cpp", "int g_A;\nint  g_B;\n"}}
+					, CStr("Add lines")
+				)
+			;
+
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						Client.f_Sync(Workspace / "Retyped.cpp#1");
+						Client.f_OpenForEdit(Workspace / "Keyword.cpp");
+						Client.f_OpenForEdit(Workspace / "Unexpanded.cpp");
+						Client.f_OpenForEdit(Workspace / "WideType.txt");
+						Client.f_OpenForEdit(Workspace / "MacLines.cpp");
+						Client.f_OpenForEdit(Workspace / "CrToLf.cpp");
+						Client.f_OpenForEdit(Workspace / "NoNewline.txt");
+						Client.f_Sync(Workspace / "Behind.cpp#1");
+					}
+					% "Failed to sync the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write("MacLines.cpp", "int g_A;\rint g_B;\rint  g_C;\r");
+			Repo.f_Write("CrToLf.cpp", "int  g_A;\nint g_B;\n");
+			Repo.f_Write("NoNewline.txt", "a\n" + LongLine);
+
+			// Insert a line that exists only in the workspace.
+			CFile::fs_DeleteFile(Repo.m_Path / "LocalChange.cpp");
+			Repo.f_WriteWorkspaceText("LocalChange.cpp", "int  g_X;\nint g_A;\nint  g_B;\n");
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			Repo.f_WriteWorkspaceText("Synced.cpp", "int  g_Old;\nint  g_New;\n");
+			Repo.f_WriteWorkspaceText("Accented.cpp", "int  g_A; // caf\u00e9\nint  g_B;\n");
+			Repo.f_WriteWorkspaceText("RenamedTo.cpp", "int  g_Old;\nint  g_New;\n");
+			Repo.f_WriteWorkspaceText("Keyword.cpp", "int  g_Id; // $Revision: #2 $\nint g_B;\nint  g_C;\n");
+			Repo.f_WriteWorkspaceText("Unexpanded.cpp", "int  g_Id; // $Revision$\nint  g_C;\n");
+
+			{
+				// Use BOM-less UTF-16LE after an existing overlong line.
+				CFile::fs_WriteFile(Repo.m_Path / "WideType.txt", fg_EncodeUTF16(LongLine + "\n" + LongLine + "\n", EEndian_Little));
+			}
+
+			{
+				// Use UTF-16LE with a BOM.
+				CFile::fs_WriteFile(Repo.m_Path / "Wide.txt", fg_EncodeUTF16("\uFEFFa\n" + LongLine + "\n", EEndian_Little));
+			}
+
+			// Make the excluded file unreadable to catch an accidental read.
+			CFile::fs_SetAttributes(Repo.m_Path / "Added.bin", EFileAttrib_UnixAttributesValid);
+
+			Repo.f_WriteWorkspaceText("Blank.cpp", "int g_A;\n\nint g_B;\nint  g_C;\n");
+			Repo.f_WriteWorkspaceText("Deleted.cpp", "int g_Deleted;\nint  g_Extra;\n");
+			Repo.f_WriteWorkspaceText("Ordered.cpp", "int g_A;\nint  g_B;\n");
+
+			{
+				CStr Long = fg_Repeat("x", 200);
+
+				Repo.f_WriteWorkspaceText("Ordered.txt", "a\n" + Long + "\n");
+			}
+
+			auto fRun = [&](TCVector<CStr> _Params)
+				{
+					_Params.f_Insert
+						(
+							{
+								"--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+						)
+					;
+
+					return Repo.f_Tool(fg_Move(_Params), true);
+				}
+			;
+
+			// Trigger scripts inspect validation's p4 calls. Run them through a shell on Windows.
+			auto fSetTriggers = [&](CStr _Triggers) -> TCUnsafeFuture<void>
+				{
+					co_await
+						(
+							g_Dispatch(fg_BlockingActor())
+							/ [Connection, _Triggers]()
+							{
+								NPerforce::CPerforceClientThrow Client(Connection);
+								Client.f_Login(CStr());
+								Client.f_SetTriggers(_Triggers);
+							}
+							% "Failed to set the triggers"
+						)
+					;
+
+					co_return {};
+				}
+			;
+
+			auto fWriteScript = [&](CStr const &_Name, CStr const &_Script)
+				{
+					CStr Path = Repo.m_Root / _Name;
+					CFile::fs_WriteStringToFile(Path, "#!/bin/sh\n" + _Script, false);
+					CFile::fs_SetAttributes(Path, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_UserWrite | EFileAttrib_UserExecute);
+
+					return Path;
+				}
+			;
+
+			auto fTrigger = [&](CStr const &_Name, CStr const &_Command, CStr const &_Script) -> CStr
+				{
+					return "\t{} command pre-user-{} \"%quote%{}%quote% %quote%{}%quote% %args%\"\n"_f << _Name << _Command << Repo.m_Shell << _Script;
+				}
+			;
+
+			{
+				DMibTestPath("Staged");
+				auto Result = co_await fRun({"validate", "--staged"});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("could not be validated"), <, 0);
+
+				// Treat all lines of BOM-marked UTF-16 opened as text as changed because p4 compares bytes.
+				DMibExpect(Output.f_Find("Wide.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("WideType.txt:"), <, 0);
+
+				// Bare CR must advance the formatter's diagnostic line number.
+				DMibExpect(Output.f_Find("MacLines.cpp:3:"), >=, 0);
+				DMibExpect(Output.f_Find("CrToLf.cpp:1:"), >=, 0);
+
+				// Removing the final newline marks its line changed.
+				DMibExpect(Output.f_Find("NoNewline.txt:2:"), >=, 0);
+
+				// The comparison must use the revision opened for edit even though a newer one is synced.
+				DMibExpect(Output.f_Find("Synced.cpp:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Synced.cpp:1:"), <, 0);
+
+				DMibExpect(Output.f_Find("Deleted.cpp"), <, 0);
+
+				// Diagnostics from formatting and line-length checks share path order.
+				auto iFormatted = Output.f_Find("Ordered.cpp:2:");
+				auto iLineLength = Output.f_Find("Ordered.txt:2");
+				DMibExpect(iFormatted, >=, 0);
+				DMibExpect(iLineLength, >, iFormatted);
+
+				// The UTF-8 content bypasses local code-page conversion.
+				DMibExpect(Output.f_Find("Accented.cpp:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Accented.cpp:1:"), <, 0);
+
+				// The move destination compares against the old path. The deleted source contributes no lines.
+				DMibExpect(Output.f_Find("RenamedTo.cpp:2:"), >=, 0);
+				DMibExpect(Output.f_Find("RenamedTo.cpp:1:"), <, 0);
+				DMibExpect(Output.f_Find("Renamed.cpp:"), <, 0);
+
+				// p4 diff respects expanded keywords from a normal sync. With p4 sync -K, it reports the unexpanded line as
+				// changed.
+				DMibExpect(Output.f_Find("Keyword.cpp:3:"), >=, 0);
+				DMibExpect(Output.f_Find("Keyword.cpp:1:"), <, 0);
+				DMibExpect(Output.f_Find("Unexpanded.cpp:1:"), >=, 0);
+			}
+
+			{
+				// An after-diff trigger edits a file p4 reports as unchanged. Validation must catch the race.
+				DMibTestPath("ChangedAfterDiff");
+				co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Unchanged.cpp", "int g_A;\n"}}, CStr("Add a file"));
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path = Repo.m_Path / "Unchanged.cpp"]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Sync(Path);
+							Client.f_OpenForEdit(Path);
+						}
+						% "Failed to open the file"
+					)
+				;
+				CStr Script = fWriteScript("ChangeAfterDiff.sh", "printf 'int g_B;\\n' >> '{}'\nexit 0\n"_f << (Repo.m_Path / "Unchanged.cpp"));
+				co_await fSetTriggers("Triggers:\n\tChangeAfterDiff command post-user-diff \"%quote%{}%quote% %quote%{}%quote%\"\n"_f << Repo.m_Shell << Script);
+				auto Result = co_await fRun({"validate", "--staged"});
+				co_await fSetTriggers("Triggers:\n");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path = Repo.m_Path / "Unchanged.cpp"]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file"
+					)
+				;
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Unchanged.cpp: not validated: it changed during validation"), >=, 0);
+			}
+
+			{
+				// Newly added files need the same race check even though p4 diff skips them.
+				DMibTestPath("AddedChangedAfterDiff");
+				CStr Path = Repo.m_Path / "AddedLater.cpp";
+				Repo.f_Write("AddedLater.cpp", "int g_A;\n");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Add(Path);
+						}
+						% "Failed to add the file"
+					)
+				;
+				CStr Script = fWriteScript("ChangeAddedAfterDiff.sh", "printf 'int  g_B;\\n' >> '{}'\nexit 0\n"_f << Path);
+				co_await fSetTriggers("Triggers:\n\tChangeAddedAfterDiff command post-user-diff \"%quote%{}%quote% %quote%{}%quote%\"\n"_f << Repo.m_Shell << Script);
+				auto Result = co_await fRun({"validate", "--staged"});
+				co_await fSetTriggers("Triggers:\n");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file"
+					)
+				;
+				CFile::fs_DeleteFile(Path);
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("AddedLater.cpp: not validated: it changed during validation"), >=, 0);
+				DMibExpect(Output.f_Find("AddedLater.cpp:2:"), <, 0);
+			}
+
+			{
+				// A missing file opened for edit fails validation. The fixture also has an intentional pending delete.
+				DMibTestPath("MissingOpened");
+				// A missing binary file is excluded by type.
+				co_await Server
+					(
+						&NPerforce::CPerforceTestServer::f_SubmitFiles
+						, CStr("//Streams/Main")
+						, TCVector<CPerforceFile>{{"Missing.cpp", "int g_A;\n"}, {"MissingBinary.cpp", "int g_B;\n"}}
+						, CStr("Add the files")
+					)
+				;
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path = Repo.m_Path / "Missing.cpp", BinaryPath = Repo.m_Path / "MissingBinary.cpp"]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Sync(Path);
+							Client.f_Sync(BinaryPath);
+							Client.f_OpenForEdit(Path);
+							Client.f_OpenForEdit(BinaryPath, "binary");
+							CFile::fs_DeleteFile(Path);
+							CFile::fs_DeleteFile(BinaryPath);
+						}
+						% "Failed to open the files"
+					)
+				;
+				auto Result = co_await fRun({"validate", "--staged"});
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path = Repo.m_Path / "Missing.cpp", BinaryPath = Repo.m_Path / "MissingBinary.cpp"]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+							Client.f_Revert(BinaryPath);
+						}
+						% "Failed to revert the files"
+					)
+				;
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Missing.cpp: not validated: it is opened but missing from the workspace"), >=, 0);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("MissingBinary.cpp: not validated"), <, 0);
+			}
+
+			{
+				// Validation uses the text type of the synced revision even with a binary head.
+				DMibTestPath("BaseRetyped");
+				auto Result = co_await fRun({"validate", "--base", "@0"});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Retyped.cpp:1:"), >=, 0);
+			}
+
+			{
+				// A trigger refuses printing the binary base. All lines of the later text revision are new.
+				DMibTestPath("BaseBinaryAtBase");
+				CStr Script = fWriteScript("RefusePrint.sh", "case \"$*\" in\n*Became.cpp@*) echo \"Refused\"; exit 1;;\nesac\nexit 0\n");
+				co_await fSetTriggers("Triggers:\n" + fTrigger("RefusePrint", "print", Script));
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				co_await fSetTriggers("Triggers:\n");
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Refused"), <, 0);
+				DMibExpect(Output.f_Find("Became.cpp:1:"), >=, 0);
+				DMibExpect(Output.f_Find("Later.cpp:1:"), >=, 0);
+
+				// Multiple revisions after the base produce one validation job for the file.
+				DMibExpect(Output.f_Find("Became.cpp:1:"), ==, Output.f_FindReverse("Became.cpp:1:"));
+
+				// The workspace-only line must have no effect on diagnostics for the synced revision.
+				DMibExpect(Output.f_Find("LocalChange.cpp:2:"), >=, 0);
+				DMibExpect(Output.f_Find("LocalChange.cpp:1:"), <, 0);
+
+				// p4 diff2 sees one LF-delimited line containing all of the formatter's bare-CR lines.
+				DMibExpect(Output.f_Find("MacBase.cpp:2:"), >=, 0);
+			}
+
+			{
+				// A workspace revision older than the base is outside the range even when the depot has newer revisions.
+				DMibTestPath("BaseHaveBeforeBase");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Behind.cpp"), <, 0);
+			}
+
+			{
+				// The later revision is plain text, so its '$Id: ...' is literal. Collapse keywords according to each
+				// revision's type.
+				DMibTestPath("BaseRekeyed");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Rekeyed.cpp:1:"), >=, 0);
+			}
+
+			{
+				// Compare without keyword expansion, which would differ between revisions.
+				DMibTestPath("BaseKeywords");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Keyword.cpp:1:"), <, 0);
+			}
+
+#ifndef DPlatformFamily_Windows
+			{
+				// The synced depot revision remains the input even if the workspace file becomes a symlink.
+				DMibTestPath("BaseLinkedInWorkspace");
+				CStr Path = Repo.m_Path / "Later.cpp";
+				CFile::fs_WriteStringToFile(Repo.m_Root / "LinkTarget.cpp", "int g_Target;\n", false);
+				CFile::fs_MakeFileWritable(Path);
+				CFile::fs_DeleteFile(Path);
+				CFile::fs_CreateSymbolicLink(Repo.m_Root / "LinkTarget.cpp", Path, EFileAttrib_File, ESymbolicLinkFlag_None);
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				CFile::fs_DeleteFile(Path);
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Later.cpp:1:"), >=, 0);
+			}
+#endif
+
+			{
+				// Syncing to #none removes this path from the base comparison, even if the depot and workspace both contain
+				// other versions.
+				DMibTestPath("BaseUnsynced");
+				CStr Path = Repo.m_Path / "Later.cpp";
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Sync(Path + "#none");
+						}
+						% "Failed to sync the file to #none"
+					)
+				;
+				Repo.f_Write("Later.cpp", "int  g_Local;\n");
+				auto Result = co_await fRun({"validate", "--base", CStr("@{}"_f << BinaryChangelist)});
+				CFile::fs_DeleteFile(Path);
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Later.cpp:"), <, 0);
+				DMibExpect(Output.f_Find("Became.cpp:1:"), >=, 0);
+			}
+
+			{
+				// The missing opened file counts as a failure even when there are no formatting jobs.
+				DMibTestPath("MissingOpenedAlone");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Workspace = Repo.m_Path]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Workspace / "...");
+							Client.f_OpenForEdit(Workspace / "Blank.cpp");
+							CFile::fs_DeleteFile(Workspace / "Blank.cpp");
+						}
+						% "Failed to open only a missing file"
+					)
+				;
+				auto Result = co_await fRun({"validate", "--staged", "--summary"});
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Path = Repo.m_Path / "Blank.cpp"]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file"
+					)
+				;
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Blank.cpp: not validated: it is opened but missing from the workspace"), >=, 0);
+				DMibExpect(Output.f_Find(" line length violation(s), 1 unanalyzable."), >=, 0);
+			}
+
+			co_return {};
+		};
+
+		// For a Unicode server, 'unicode' files sync in the client's charset and print in UTF-8.
+		DMibTestSuite("PerforceRootCharsets") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing the charsets of a Perforce root's workspace in mib validate");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of the charsets of a Perforce root: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_StartUnicode, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [AdminConnection]()
+					{
+						NPerforce::CPerforceClientThrow Client(AdminConnection);
+						Client.f_Login(CStr());
+						Client.f_SetTypeMap({"unicode //Streams/Main/Latin.txt", "unicode //Streams/Main/Wide.txt", "unicode //Streams/Main/NulChar.txt"});
+					}
+					% "Failed to set the type map"
+				)
+			;
+
+			// Add a line after an unchanged overlong line containing an accented character.
+			CStr LongLine = fg_Repeat("x", 200);
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			CStr Text = LongLine + " caf\u00e9\n";
+
+			// U+0101 yields no NUL bytes in UTF-16. Put it before the line that becomes U+0000 to exercise the audit's NUL
+			// check.
+			CStr NulFirstLine = fg_Repeat("\u0101", 3999);
+
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Latin.txt", Text}, {"Wide.txt", Text}, {"NulChar.txt", NulFirstLine + "\na\n b\n"}}
+					, CStr("Add the sources")
+				)
+			;
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+
+			struct CFileCharset
+			{
+				CStr m_File;
+				CStr m_Charset;
+			};
+
+			for (auto const &FileCharset : TCVector<CFileCharset>{{"Latin.txt", "iso8859-1"}, {"Wide.txt", "utf16le"}})
+			{
+				auto FileConnection = Connection;
+				FileConnection.m_Charset = FileCharset.m_Charset;
+				FileConnection.m_CommandCharset = CStr("utf8");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [FileConnection, Path = Repo.m_Path / FileCharset.m_File]()
+						{
+							NPerforce::CPerforceClientThrow Client(FileConnection);
+							Client.f_Login(CStr());
+							Client.f_Sync(Path);
+							Client.f_OpenForEdit(Path);
+						}
+						% "Failed to sync the test workspace"
+					)
+				;
+			}
+
+			CUStr Changed = CStr(Text + LongLine + "\n");
+			{
+				NContainer::CByteVector Latin;
+				for (umint iChar = 0; iChar < Changed.f_GetLen(); ++iChar)
+					Latin.f_Insert(uint8(Changed[iChar]));
+
+				CFile::fs_WriteFile(Repo.m_Path / "Latin.txt", Latin);
+				CFile::fs_WriteFile(Repo.m_Path / "Wide.txt", fg_EncodeUTF16(Text + LongLine + "\n", EEndian_Little));
+			}
+
+			CStr Settings = "P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port;
+			Repo.f_MakePerforceRoot(Settings + "P4CHARSET=iso8859-1\n");
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			auto fRun = [&](TCVector<CStr> _Params)
+				{
+					_Params.f_Insert
+						(
+							{
+								"--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+						)
+					;
+
+					return Repo.f_Tool(fg_Move(_Params), true);
+				}
+			;
+
+			{
+				// Encode the unchanged line in ISO 8859-1 to exercise charset conversion.
+				DMibTestPath("Latin1");
+				auto Result = co_await fRun({"validate", "--staged"});
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Latin.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Latin.txt:1:"), <, 0);
+			}
+
+			{
+				// Revert the ISO 8859-1 file before switching the client to BOM-less UTF-16. p4 cannot read it in that
+				// charset.
+				DMibTestPath("UTF16LE");
+				auto RevertConnection = Connection;
+				RevertConnection.m_Charset = "iso8859-1";
+				RevertConnection.m_CommandCharset = CStr("utf8");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [RevertConnection, Path = Repo.m_Path / "Latin.txt"]()
+						{
+							NPerforce::CPerforceClientThrow Client(RevertConnection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file in ISO 8859-1"
+					)
+				;
+
+				Repo.f_Write(".p4config", Settings + "P4CHARSET=utf16le\nP4COMMANDCHARSET=utf8\n");
+				auto Result = co_await fRun({"validate", "--staged"});
+				CStr Output = Result.f_GetCombinedOut();
+				// The audit sees the NUL bytes in BOM-less UTF-16 and treats it as binary.
+				DMibExpect(Output.f_Find("could not be validated"), <, 0);
+				DMibExpect(Output.f_Find("Wide.txt:"), <, 0);
+			}
+
+			{
+				// With a BOM, p4 compares the UTF-16BE file as UTF-8. The formatter decodes it and replaces U+0000 with a
+				// space.
+				// Revert the BOM-less file before switching charsets so p4 can still read it.
+				DMibTestPath("UTF16BEWithNul");
+				auto RevertConnection = Connection;
+				RevertConnection.m_Charset = "utf16le";
+				RevertConnection.m_CommandCharset = CStr("utf8");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [RevertConnection, Path = Repo.m_Path / "Wide.txt"]()
+						{
+							NPerforce::CPerforceClientThrow Client(RevertConnection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file in UTF-16 without a signature"
+					)
+				;
+
+				auto NulConnection = Connection;
+				NulConnection.m_Charset = "utf16be-bom";
+				NulConnection.m_CommandCharset = CStr("utf8");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [NulConnection, Path = Repo.m_Path / "NulChar.txt"]()
+						{
+							NPerforce::CPerforceClientThrow Client(NulConnection);
+							Client.f_Login(CStr());
+							Client.f_Sync(Path);
+							Client.f_OpenForEdit(Path);
+						}
+						% "Failed to open the file in UTF-16 big endian"
+					)
+				;
+
+				// Set line three to U+0000 followed by b, then append a line.
+				auto Wide = fg_EncodeUTF16("\uFEFF" + NulFirstLine + "\na\n", EEndian_Big);
+				Wide.f_Insert(uint8(0));
+				Wide.f_Insert(uint8(0));
+				Wide.f_Insert(fg_EncodeUTF16("b\n" + LongLine + "\n", EEndian_Big));
+
+				CFile::fs_WriteFile(Repo.m_Path / "NulChar.txt", Wide);
+
+				Repo.f_Write(".p4config", Settings + "P4CHARSET=utf16be-bom\nP4COMMANDCHARSET=utf8\n");
+				auto Result = co_await fRun({"validate", "--staged"});
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("could not be validated"), <, 0);
+				DMibExpect(Output.f_Find("NulChar.txt:4:"), >=, 0);
+			}
+
+			co_return {};
+		};
+
+		// Cross the 32-bit changelist limit with the server's sys.types.allow64 enabled.
+		DMibTestSuite("PerforceRoot64BitChangelists") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing 64-bit changelists in mib validate");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of 64-bit changelists: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			co_await Server(&NPerforce::CPerforceTestServer::f_SetConfigurable, CStr("sys.types.allow64"), CStr("1"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_SetCounter, CStr("change"), CStr("100"));
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			int64 BaseChangelist = co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Big.cpp", "int g_A;\n"}}
+					, CStr("Add a file")
+				)
+			;
+
+			// The low 32 bits of the next changelist are smaller than the base, so truncation would reverse their order.
+			co_await Server(&NPerforce::CPerforceTestServer::f_SetCounter, CStr("change"), CStr::fs_ToStr((int64(1) << 32) + BaseChangelist - 10));
+			int64 Changelist = co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Big.cpp", "int g_A;\nint  g_B;\n"}}
+					, CStr("Add a line")
+				)
+			;
+
+			DMibAssert(Changelist, >, int64(1) << 32);
+
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+					}
+					% "Failed to sync the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			TCVector<CStr> Params =
+				{
+					"validate"
+					, "--base"
+					, "@{}"_f << BaseChangelist
+					, "--skip-update"
+					, "--no-color"
+					, "--build-system"
+					, Repo.m_Path / "Test.MBuildSystem"
+					, "--output-directory"
+					, Repo.m_Root / "output"
+					, "--no-use-user-settings"
+					, "--no-use-cached-environment"
+				}
+			;
+
+			auto Result = co_await Repo.f_Tool(fg_Move(Params), true);
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Result.f_GetCombinedOut().f_Find("Big.cpp:2:"), >=, 0);
+
+			co_return {};
+		};
+
+		// The project and workspace roots differ only in case. p4 diff emits the workspace spelling.
+		DMibTestSuite("PerforceRootSpelling") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a Perforce root spelled otherwise than its workspace");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's spelling: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			// Run only on a case-insensitive volume so both root spellings resolve.
+			CStr WorkspaceRoot = CFile::fs_GetPath(Repo.m_Path) / CFile::fs_GetFile(Repo.m_Path).f_UpperCase();
+			if (!CFile::fs_FileExists(WorkspaceRoot, EFileAttrib_Directory))
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's spelling: the volume distinguishes case");
+				co_return {};
+			}
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Edited.cpp", "int g_A;\n"}}, CStr("Add a file"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), WorkspaceRoot);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, WorkspaceRoot]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(WorkspaceRoot / "...");
+						Client.f_OpenForEdit(WorkspaceRoot / "Edited.cpp");
+					}
+					% "Failed to open the file"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			Repo.f_Write("Edited.cpp", "int g_A;\nint  g_B;\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Result.f_GetCombinedOut().f_Find("Edited.cpp:2:"), >=, 0);
+
+			co_return {};
+		};
+
+		// Hard-linked files share an identity. Each diff must match its path even when p4 spells the workspace root
+		// differently.
+		DMibTestSuite("PerforceRootHardLinks") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing opened files of a Perforce root that are hard links");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's hard links: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			// Run only where both spellings of the root resolve.
+			CStr WorkspaceRoot = CFile::fs_GetPath(Repo.m_Path) / CFile::fs_GetFile(Repo.m_Path).f_UpperCase();
+			if (!CFile::fs_FileExists(WorkspaceRoot, EFileAttrib_Directory))
+				WorkspaceRoot = Repo.m_Path;
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"First.cpp", "int g_A;\n"}, {"Second.cpp", "int g_A;\n"}}
+					, CStr("Add the files")
+				)
+			;
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), WorkspaceRoot);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, WorkspaceRoot]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(WorkspaceRoot / "...");
+						Client.f_OpenForEdit(WorkspaceRoot / "First.cpp");
+						Client.f_OpenForEdit(WorkspaceRoot / "Second.cpp");
+					}
+					% "Failed to open the files"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			Repo.f_Write("First.cpp", "int g_A;\nint  g_B;\n");
+			CFile::fs_DeleteFile(Repo.m_Path / "Second.cpp");
+			CFile::fs_CreateHardLink(Repo.m_Path / "First.cpp", Repo.m_Path / "Second.cpp");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("First.cpp:2:"), >=, 0);
+			DMibExpect(Output.f_Find("Second.cpp:2:"), >=, 0);
+
+			co_return {};
+		};
+
+		// Only the two text revisions need a content comparison. An added file contributes all lines without a second diff.
+		DMibTestSuite("PerforceRootTextTypes") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing the revisions of two text types in a Perforce root");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's text types: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			int64 FirstChangelist = co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Retyped.cpp", "int g_A;\nint g_B;\n"}}
+					, CStr("Add the file")
+				)
+			;
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, AdminConnection, Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						Client.f_Delete(Workspace / "Retyped.cpp");
+						Client.f_Submit(Workspace / "Retyped.cpp", "Delete the text file");
+
+						NPerforce::CPerforceClientThrow Admin(AdminConnection);
+						Admin.f_Login(CStr());
+						Admin.f_SetTypeMap({"utf8 //Streams/Main/Retyped.cpp"});
+
+						CFile::fs_WriteStringToFile(Workspace / "Retyped.cpp", "int g_A;\nint  g_B;\n", false);
+						Client.f_Add(Workspace / "Retyped.cpp");
+						Client.f_Submit(Workspace / "Retyped.cpp", "Add it as utf8");
+						CFile::fs_WriteStringToFile(Workspace / "Added.cpp", "int  g_C;\n", false);
+						Client.f_Add(Workspace / "Added.cpp");
+						Client.f_Submit(Workspace / "Added.cpp", "Add a file");
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			CStr ServerLog = Repo.m_Root / "Perforce/p4d/log";
+			auto fReadServerLog = [&]
+				{
+					// Read without a shared lock because p4d locks the log while writing.
+					TCBinaryStreamFile<> Stream;
+					Stream.f_Open(ServerLog, EFileOpen_Read | EFileOpen_ShareAll | EFileOpen_ShareBypass);
+					return CStr::fs_ReadTextStream(Stream, true);
+				}
+			;
+			umint nLogged = fReadServerLog().f_GetLen();
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--base"
+						, CStr("@{}"_f << FirstChangelist)
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("Retyped.cpp:2:"), >=, 0);
+			DMibExpect(Output.f_Find("Retyped.cpp:1:"), <, 0);
+			DMibExpect(Output.f_Find("Added.cpp:1:"), >=, 0);
+
+			CStr Logged = fReadServerLog().f_Extract(nLogged);
+			umint nTextDiffs = 0;
+			for (aint iFound = Logged.f_Find("'user-diff2 -t "); iFound >= 0; iFound = Logged.f_Find(iFound + 1, "'user-diff2 -t "))
+				++nTextDiffs;
+			DMibExpect(nTextDiffs, ==, 1u);
+
+			co_return {};
+		};
+
+		// Compare against a binary source in three cases: a file at head, a file synced to an older revision, and a moved
+		// file. Opening each as text makes every line new, including after submission with --base.
+		DMibTestSuite("PerforceRootRetypedToText") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a binary file of a Perforce root opened for edit as text");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a binary file opened for edit as text: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("OtherWork"), CStr("//Streams/Main"), Repo.m_Root / "Other");
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			auto OtherConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("OtherWork"));
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+
+			CStr LongLine = fg_Repeat("x", 200);
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, OtherConnection, AdminConnection, Workspace = Repo.m_Path, OtherWorkspace = Repo.m_Root / "Other", LongLine]()
+					{
+						NPerforce::CPerforceClientThrow Admin(AdminConnection);
+						Admin.f_Login(CStr());
+						Admin.f_SetTypeMap({"binary //Streams/Main/Retyped.txt", "binary //Streams/Main/Older.txt", "binary //Streams/Main/Moved.txt"});
+
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						for (auto pName : {"Retyped.txt", "Older.txt", "Moved.txt"})
+						{
+							CFile::fs_WriteStringToFile(Workspace / pName, "a\n" + LongLine + "\n", false);
+							Client.f_Add(Workspace / pName);
+							Client.f_Submit(Workspace / pName, "Add the file as binary");
+						}
+
+						Client.f_OpenForEdit(Workspace / "Older.txt");
+						CFile::fs_WriteStringToFile(Workspace / "Older.txt", "c\n" + LongLine + "\n", false);
+						Client.f_Submit(Workspace / "Older.txt", "Change the file");
+						Client.f_Sync(Workspace / "Older.txt#1");
+
+						for (auto pName : {"Retyped.txt", "Older.txt", "Moved.txt"})
+							Client.f_OpenForEdit(Workspace / pName, "text");
+
+						Client.f_Move(Workspace / "Moved.txt", Workspace / "MovedTo.txt");
+						for (auto pName : {"Retyped.txt", "Older.txt", "MovedTo.txt"})
+							CFile::fs_WriteStringToFile(Workspace / pName, NPerforce::CPerforceTestServer::fs_WorkspaceText("b\n" + LongLine + "\n"), false);
+
+						// Sync the move source after another workspace changes it to binary. The move still compares against
+						// its original text revision.
+						CFile::fs_WriteStringToFile(Workspace / "Synced.txt", NPerforce::CPerforceTestServer::fs_WorkspaceText("a\n" + LongLine + "\n"), false);
+						Client.f_Add(Workspace / "Synced.txt");
+						Client.f_Submit(Workspace / "Synced.txt", "Add the file as text");
+						Client.f_OpenForEdit(Workspace / "Synced.txt");
+						Client.f_Move(Workspace / "Synced.txt", Workspace / "SyncedTo.txt");
+						CFile::fs_WriteStringToFile(Workspace / "SyncedTo.txt", NPerforce::CPerforceTestServer::fs_WorkspaceText("b\n" + LongLine + "\n"), false);
+
+						NPerforce::CPerforceClientThrow Other(OtherConnection);
+						Other.f_Login(CStr());
+						Other.f_Sync(OtherWorkspace / "...");
+						Other.f_OpenForEdit(OtherWorkspace / "Synced.txt", "binary");
+						Other.f_Submit(OtherWorkspace / "Synced.txt", "Make the file binary");
+						Client.f_NoThrow().f_Sync("//Streams/Main/Synced.txt");
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("Retyped.txt:2:"), >=, 0);
+			DMibExpect(Output.f_Find("Older.txt:2:"), >=, 0);
+			DMibExpect(Output.f_Find("MovedTo.txt:2:"), >=, 0);
+			DMibExpect(Output.f_Find("SyncedTo.txt:2:"), <, 0);
+
+			co_return {};
+		};
+
+		// After resolving, p4 diff compares against the synced revision. Lines merged in from that revision are unchanged.
+		DMibTestSuite("PerforceRootResolvedAfterSync") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a file of a Perforce root resolved after a sync");
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a file resolved after a sync: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"Merged.txt", "a\nb\nc\nd\n"}}, CStr("Add a file"));
+
+			CStr LongLine = fg_Repeat("x", 200);
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path, LongLine]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						Client.f_OpenForEdit(Workspace / "Merged.txt");
+						CFile::fs_WriteStringToFile(Workspace / "Merged.txt", NPerforce::CPerforceTestServer::fs_WorkspaceText("a\n" + LongLine + "\nb\nc\nd\n"), false);
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Merged.txt", "a\nb\nc\nd\n" + LongLine + "\n"}}
+					, CStr("Add a line")
+				)
+			;
+
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						Client.f_ResolveAutomatic(Workspace / "Merged.txt", 0, true);
+					}
+					% "Failed to resolve the file"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("Merged.txt:2:"), >=, 0);
+			DMibExpect(Output.f_Find("Merged.txt:6:"), <, 0);
+
+			co_return {};
+		};
+
+		// Keep leading and trailing spaces when matching each diff to its file.
+		DMibTestSuite("PerforceRootWhitespaceNames") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing files of a Perforce root whose names differ in whitespace");
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of names that differ in whitespace: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Spaced.txt", "a\nb\n"}, {" Spaced.txt", "a\nb\n"}}
+					, CStr("Add the files")
+				)
+			;
+
+			CStr LongLine = fg_Repeat("x", 200);
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Workspace = Repo.m_Path, LongLine]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Workspace / "...");
+						Client.f_OpenForEdit(Workspace / "Spaced.txt");
+						Client.f_OpenForEdit(Workspace / " Spaced.txt");
+						CFile::fs_WriteStringToFile(Workspace / "Spaced.txt", NPerforce::CPerforceTestServer::fs_WorkspaceText(LongLine + "\nb\n"), false);
+						CFile::fs_WriteStringToFile(Workspace / " Spaced.txt", NPerforce::CPerforceTestServer::fs_WorkspaceText("a\n" + LongLine + "\n"), false);
+					}
+					% "Failed to set up the test workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("/Spaced.txt:1:"), >=, 0);
+			DMibExpect(Output.f_Find("/ Spaced.txt:2:"), >=, 0);
+			DMibExpect(Output.f_Find("/Spaced.txt:2:"), <, 0);
+			DMibExpect(Output.f_Find("/ Spaced.txt:1:"), <, 0);
+
+			co_return {};
+		};
+
+		// Give p4 a trailing separator and an alternate spelling of the project root, like /tmp and /private/tmp on macOS.
+		// Validation must find the workspace files and report them with the project spelling.
+		DMibTestSuite("PerforceRootAliasedWorkspace") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a Perforce root reached through another spelling of its workspace's root");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root under another spelling of its workspace's root: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			// p4 names the workspace root through a link while mib uses the project path.
+			CStr Alias = Repo.m_Root / "Alias";
+			CFile::fs_CreateSymbolicLink(Repo.m_Path, Alias, EFileAttrib_Directory, ESymbolicLinkFlag_None);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Alias + "/");
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<NPerforce::CPerforceTestServer::CFile>{{"Long.txt", "a\n"}}
+					, CStr("Add the files")
+				)
+			;
+
+			CStr LongLine = fg_Repeat("x", 200);
+
+			// A BOM identifies this UTF-16LE text even though p4 compares the file byte for byte.
+			auto fWideText = [&](CStr const &_Text)
+				{
+					return fg_EncodeUTF16("\uFEFF" + _Text, EEndian_Little);
+				}
+			;
+
+			// U+0A15 contains an LF byte in UTF-16LE.
+			auto fRawText = [&](CStr const &_Lines)
+				{
+					return fWideText(fg_Repeat("\u0A15", 3999) + "\n" + _Lines);
+				}
+			;
+
+			// Removing U+0A15 from an otherwise retained line looks like a line deletion to p4.
+			struct CWideFile
+			{
+				CStr m_Name;
+				NContainer::CByteVector m_Depot;
+				NContainer::CByteVector m_Workspace;
+			};
+
+			TCVector<CWideFile> WideFiles =
+				{
+					{"Widened.txt", fWideText("a\n"), fWideText("a\n" + LongLine + "\n")}
+					, {"Shrunk.txt", fWideText("a\n" + LongLine + "\nb\n"), fWideText("a\n" + LongLine + "\n")}
+					, {"Merged.txt", fWideText("a\n" + LongLine + "\u0A15\u0A15\n"), fWideText("a\n" + LongLine + "\u0A15\n")}
+				}
+			;
+
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			int64 BaseChangelist = co_await
+				(
+					g_Dispatch(fg_BlockingActor()) / [AdminConnection, Connection, Alias, Raw = fRawText("a\n"), Changed = fRawText("a\n" + LongLine + "\n"), WideFiles]() -> int64
+					{
+						{
+							NPerforce::CPerforceClientThrow Admin(AdminConnection);
+							Admin.f_Login(CStr());
+							TCVector<CStr> TypeMap = {"text //Streams/Main/Raw.txt", "text //Streams/Main/RawBase.txt"};
+							for (auto const &WideFile : WideFiles)
+								TypeMap.f_Insert("text //Streams/Main/" + WideFile.m_Name);
+							Admin.f_SetTypeMap(TypeMap);
+						}
+
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Alias / "...");
+						Client.f_OpenForEdit(Alias / "Long.txt");
+
+						CFile::fs_WriteFile(Raw, Alias / "Raw.txt");
+						Client.f_Add(Alias / "Raw.txt");
+						Client.f_Submit(Alias / "Raw.txt", "Add a UTF-16 file typed text");
+						Client.f_OpenForEdit(Alias / "Raw.txt");
+
+						for (auto const &WideFile : WideFiles)
+						{
+							CFile::fs_WriteFile(WideFile.m_Depot, Alias / WideFile.m_Name);
+							Client.f_Add(Alias / WideFile.m_Name);
+							Client.f_Submit(Alias / WideFile.m_Name, "Add a UTF-16 file typed text");
+							Client.f_OpenForEdit(Alias / WideFile.m_Name);
+						}
+
+						CFile::fs_WriteFile(Raw, Alias / "RawBase.txt");
+						Client.f_Add(Alias / "RawBase.txt");
+						Client.f_Submit(Alias / "RawBase.txt", "Add another UTF-16 file typed text");
+						int64 BaseChangelist = Client.f_GetHeadChangelist(Alias / "...");
+						Client.f_OpenForEdit(Alias / "RawBase.txt");
+						CFile::fs_WriteFile(Changed, Alias / "RawBase.txt");
+						Client.f_Submit(Alias / "RawBase.txt", "Change the UTF-16 file");
+
+						return BaseChangelist;
+					}
+					% "Failed to set up the workspace"
+				)
+			;
+
+#ifndef DPlatformFamily_Windows
+			// Create a backslash name beside the path Malterlib would mistakenly read if it treated the backslash as a
+			// separator.
+			CStr Backslashed = Repo.m_Path + "/literal\\thing.txt";
+			DMibAssertTrue(fg_WriteNativeFile(Backslashed, "a\n" + LongLine + "\n"));
+			auto RemoveBackslashed = g_OnScopeExit / [&]
+				{
+					unlink(Backslashed.f_GetStr());
+				}
+			;
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, InWorkspace = Alias + "/literal\\thing.txt"]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Add(InWorkspace);
+					}
+					% "Failed to add the file with a backslash in its name"
+				)
+			;
+			Repo.f_Write("literal/thing.txt", LongLine + "\n");
+#endif
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			CFile::fs_MakeFileWritable(Repo.m_Path / "Long.txt");
+			Repo.f_Write("Long.txt", "a\n" + LongLine + "\n");
+			CFile::fs_MakeFileWritable(Repo.m_Path / "Raw.txt");
+			CFile::fs_WriteFile(fRawText("a\n" + LongLine + "\n"), Repo.m_Path / "Raw.txt");
+			for (auto const &WideFile : WideFiles)
+			{
+				CFile::fs_MakeFileWritable(Repo.m_Path / WideFile.m_Name);
+				CFile::fs_WriteFile(WideFile.m_Workspace, Repo.m_Path / WideFile.m_Name);
+			}
+
+			auto fRun = [&](CStr const &_Command, TCVector<CStr> _Params)
+				{
+					TCVector<CStr> Params = {_Command};
+					Params.f_Insert(fg_Move(_Params));
+					Params.f_Insert
+						(
+							{
+								"--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+						)
+					;
+
+					return Repo.f_Tool(fg_Move(Params), true);
+				}
+			;
+
+			{
+				DMibTestPath("Validate");
+				auto Result = co_await fRun("validate", {"--staged"});
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Output.f_Find("not under"), <, 0);
+				DMibExpect(Output.f_Find("Long.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("/Alias/"), <, 0);
+
+				// Compare bytes so the LF bytes in U+0A15 cannot be mapped to real lines. All lines must be checked.
+				DMibExpect(Output.f_Find("Raw.txt:3:"), >=, 0);
+				DMibExpect(Output.f_Find("Raw.txt:1:"), >=, 0);
+
+				// A byte-level diff that only deletes p4 lines still selects the whole decoded UTF-16 file.
+				DMibExpect(Output.f_Find("Widened.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Shrunk.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("Merged.txt:2:"), >=, 0);
+
+#ifndef DPlatformFamily_Windows
+				// Check that validation reports the backslash path and never reads the misleading adjacent file.
+				DMibExpect(Output.f_Find("literal\\thing.txt: not validated"), >=, 0);
+				DMibExpect(Output.f_Find("thing.txt:1:"), <, 0);
+#endif
+			}
+
+#ifndef DPlatformFamily_Windows
+			{
+				// The audit must report a backslash name it cannot read through the file API.
+				DMibTestPath("Audit");
+				auto Result = co_await fRun("validate", {});
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Output.f_Find("literal\\thing.txt: not checked"), >=, 0);
+			}
+#endif
+
+			{
+				// The audit sends decoded BOM-marked UTF-16 to the formatter despite its NUL bytes.
+				DMibTestPath("AuditWideText");
+				CFile::fs_WriteFile(fWideText("int  g_Wide;\n"), Repo.m_Path / "WideFormatted.cpp");
+				auto Result = co_await fRun("validate", {});
+				CFile::fs_DeleteFile(Repo.m_Path / "WideFormatted.cpp");
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Output.f_Find("Widened.txt:2:"), >=, 0);
+				DMibExpect(Output.f_Find("WideFormatted.cpp:1:"), >=, 0);
+			}
+
+			{
+				// A base comparison on wide text stored as bytes also selects every line.
+				DMibTestPath("ValidateBase");
+				auto Result = co_await fRun("validate", {"--base", CStr("@{}"_f << BaseChangelist)});
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Result.m_ExitCode, ==, 1u);
+				DMibExpect(Output.f_Find("RawBase.txt:1:"), >=, 0);
+				DMibExpect(Output.f_Find("RawBase.txt:3:"), >=, 0);
+			}
+
+			co_return {};
+		};
+
+		// Add an overlay whose depot file sorts before the opened file in fstat. Staged validation must use the opened
+		// file's action.
+		DMibTestSuite("PerforceRootOverlayMapping") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a Perforce root whose workspace has an overlay mapping");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root with an overlay mapping: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			auto SetupConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestSetup"));
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+
+			// The overlay revision is submitted later, but fstat returns its path first.
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [AdminConnection, SetupConnection, Connection, SetupRoot = Repo.m_Root / "Setup", Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Admin(AdminConnection);
+						Admin.f_Login(CStr());
+						Admin.f_CreateDepot("Primary", "local");
+						Admin.f_CreateDepot("Overlay", "local");
+
+						NPerforce::CPerforceClient::CClient SetupSpec;
+						SetupSpec.m_Root = SetupRoot;
+						SetupSpec.m_Description = "Submits the files.";
+						SetupSpec.m_View = {{"//Overlay/...", "//TestSetup/..."}};
+						Admin.f_SetClient("TestSetup", SetupSpec);
+
+						NPerforce::CPerforceClient::CClient WorkSpec;
+						WorkSpec.m_Root = Workspace;
+						WorkSpec.m_Description = "Overlays one depot on another.";
+						WorkSpec.m_View = {{"//Primary/...", "//TestWork/..."}};
+						Admin.f_SetClient("TestWork", WorkSpec);
+
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						CFile::fs_WriteStringToFile(Workspace / "File.cpp", "int g_A;\n", false);
+						Client.f_Add(Workspace / "File.cpp");
+
+						WorkSpec.m_View.f_Insert({"+//Overlay/...", "//TestWork/..."});
+						Admin.f_SetClient("TestWork", WorkSpec);
+
+						NPerforce::CPerforceClientThrow Setup(SetupConnection);
+						Setup.f_Login(CStr());
+						CStr Path = SetupRoot / "File.cpp";
+						CFile::fs_CreateDirectory(SetupRoot);
+						CFile::fs_WriteStringToFile(Path, "int g_A;\n", false);
+						Setup.f_Add(Path);
+						Setup.f_Submit(Path, "Add the file");
+					}
+					% "Failed to set up the workspace"
+				)
+			;
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			Repo.f_Write("File.cpp", "int g_A;\nint  g_B;\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Repo.m_Path / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("File.cpp:2:"), >=, 0);
+			DMibExpect(Output.f_Find("File.cpp:1:"), <, 0);
+
+			co_return {};
+		};
+
+		// On systems that resolve project symlinks, use the target's path inside the workspace when the link itself is
+		// unmapped.
+		DMibTestSuite("PerforceRootLinkedProject") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a Perforce root reached through a link to a directory of its workspace");
+#ifdef DPlatformFamily_Windows
+			constexpr bool c_bResolvesLinks = false;
+#else
+			constexpr bool c_bResolvesLinks = true;
+#endif
+			if (!c_bResolvesLinks || NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root reached through a link: links aren't resolved, or p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			// The link leads through another link followed by '..'. The kernel resolves the link first, so Away/Sub/..
+			// reaches Away.
+			CStr Link = Repo.m_Root / "Link";
+			CFile::fs_CreateDirectory(Repo.m_Root / "Away/Sub");
+			CFile::fs_CreateSymbolicLink(Repo.m_Root / "Away/Sub", Repo.m_Root / "Inner", EFileAttrib_Directory, ESymbolicLinkFlag_None);
+			CFile::fs_CreateSymbolicLink("Inner/../../" + CFile::fs_GetFile(Repo.m_Path), Link, EFileAttrib_Directory, ESymbolicLinkFlag_Relative);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateClient, CStr("TestWork"), CStr("//Streams/Main"), Repo.m_Path);
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<NPerforce::CPerforceTestServer::CFile>{{"Long.txt", "a\n"}}
+					, CStr("Add the file")
+				)
+			;
+
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Path = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Path / "...");
+						Client.f_OpenForEdit(Path / "Long.txt");
+					}
+					% "Failed to open the file"
+				)
+			;
+
+			CStr LongLine = fg_Repeat("x", 200);
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			CFile::fs_MakeFileWritable(Repo.m_Path / "Long.txt");
+			Repo.f_Write("Long.txt", "a\n" + LongLine + "\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Link / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("Long.txt:2:"), >=, 0);
+
+			// The linked root is the audit boundary.
+			auto Audit = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Link / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr AuditOutput = Audit.f_GetCombinedOut();
+			DMibExpect(Audit.m_ExitCode, ==, 1u);
+			DMibExpect(AuditOutput.f_Find("Long.txt:2:"), >=, 0);
+			DMibExpect(AuditOutput.f_Find("Refusing"), <, 0);
+
+			co_return {};
+		};
+
+		// Keep the link spelling if the client view maps that path and excludes its target.
+		DMibTestSuite("PerforceRootLinkMappedByName") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a Perforce root reached through a link its workspace's view maps");
+#ifdef DPlatformFamily_Windows
+			constexpr bool c_bResolvesLinks = false;
+#else
+			constexpr bool c_bResolvesLinks = true;
+#endif
+			if (!c_bResolvesLinks || NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root reached through a mapped link: links aren't resolved, or p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_Start, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			auto SetupConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestSetup"));
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+
+			// The view maps Linked. Its target is outside the view.
+			CStr Link = Repo.m_Root / "Linked";
+			CFile::fs_CreateSymbolicLink(CFile::fs_GetFile(Repo.m_Path), Link, EFileAttrib_Directory, ESymbolicLinkFlag_Relative);
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [AdminConnection, SetupConnection, Connection, SetupRoot = Repo.m_Root / "Setup", Root = Repo.m_Root, Link]()
+					{
+						NPerforce::CPerforceClientThrow Admin(AdminConnection);
+						Admin.f_Login(CStr());
+						Admin.f_CreateDepot("Depot", "local");
+
+						NPerforce::CPerforceClient::CClient SetupSpec;
+						SetupSpec.m_Root = SetupRoot;
+						SetupSpec.m_Description = "Submits the files.";
+						SetupSpec.m_View = {{"//Depot/...", "//TestSetup/..."}};
+						Admin.f_SetClient("TestSetup", SetupSpec);
+
+						NPerforce::CPerforceClient::CClient WorkSpec;
+						WorkSpec.m_Root = Root;
+						WorkSpec.m_Description = "Maps the project by the name of a link to it.";
+						WorkSpec.m_View = {{"//Depot/...", "//TestWork/Linked/..."}};
+						Admin.f_SetClient("TestWork", WorkSpec);
+
+						NPerforce::CPerforceClientThrow Setup(SetupConnection);
+						Setup.f_Login(CStr());
+						CFile::fs_CreateDirectory(SetupRoot);
+						CFile::fs_WriteStringToFile(SetupRoot / "Long.txt", "a\n", false);
+						Setup.f_Add(SetupRoot / "Long.txt");
+						Setup.f_Submit(SetupRoot / "Long.txt", "Add the file");
+
+						NPerforce::CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+						Client.f_Sync(Link / "...");
+						Client.f_OpenForEdit(Link / "Long.txt");
+					}
+					% "Failed to set up the workspace"
+				)
+			;
+
+			CStr LongLine = fg_Repeat("x", 200);
+
+			Repo.f_MakePerforceRoot("P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port);
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+			CFile::fs_MakeFileWritable(Repo.m_Path / "Long.txt");
+			Repo.f_Write("Long.txt", "a\n" + LongLine + "\n");
+
+			auto Result = co_await Repo.f_Tool
+				(
+					{
+						"validate"
+						, "--staged"
+						, "--skip-update"
+						, "--no-color"
+						, "--build-system"
+						, Link / "Test.MBuildSystem"
+						, "--output-directory"
+						, Repo.m_Root / "output"
+						, "--no-use-user-settings"
+						, "--no-use-cached-environment"
+					}
+					, true
+				)
+			;
+			CStr Output = Result.f_GetCombinedOut();
+			DMibExpect(Result.m_ExitCode, ==, 1u);
+			DMibExpect(Output.f_Find("Long.txt:2:"), >=, 0);
+
+			co_return {};
+		};
+
+		// With LineEnd mac, p4 converts lone CRs to LFs during the UTF-8 comparison and drops the BOM.
+		// Map those p4 line numbers back to the formatter's CR-delimited lines.
+		DMibTestSuite("PerforceRootMacLineEnds") -> TCFuture<void>
+		{
+			auto Capture = co_await (g_CaptureExceptions % "Testing a unicode file of a Perforce root whose workspace ends lines in CR");
+
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the tests of a Perforce root's CR line ends: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			TCActor<NPerforce::CPerforceTestServer> Server = fg_Construct<NPerforce::CPerforceTestServer>();
+			co_await Server(&NPerforce::CPerforceTestServer::f_StartUnicode, Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&NPerforce::CPerforceTestServer::f_GetPort);
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&NPerforce::CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+
+			auto AdminConnection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr());
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [AdminConnection, Workspace = Repo.m_Path]()
+					{
+						NPerforce::CPerforceClientThrow Client(AdminConnection);
+						Client.f_Login(CStr());
+						Client.f_SetTypeMap({"unicode //Streams/Main/Mac.txt", "unicode //Streams/Main/Bom.txt", "unicode //Streams/Main/Mixed.txt"});
+
+						NPerforce::CPerforceClient::CClient Spec;
+						Spec.m_Root = Workspace;
+						Spec.m_Description = "A workspace whose lines end in CR.";
+						Spec.m_LineEndings = "mac";
+						Spec.m_Stream = "//Streams/Main";
+						Client.f_SetClient("TestWork", Spec);
+					}
+					% "Failed to set up the server"
+				)
+			;
+
+			using CPerforceFile = NPerforce::CPerforceTestServer::CFile;
+			co_await Server
+				(
+					&NPerforce::CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"Mac.txt", "caf\u00e9\nb\n"}, {"Bom.txt", "caf\u00e9\nb\n"}, {"Mixed.txt", "caf\u00e9\n\nb\n"}}
+					, CStr("Add the files")
+				)
+			;
+
+			auto Connection = co_await Server(&NPerforce::CPerforceTestServer::f_GetConnectionInfo, CStr("TestWork"));
+			auto fOpen = [&](CStr const &_Charset, CStr const &_File) -> TCUnsafeFuture<void>
+				{
+					auto FileConnection = Connection;
+					FileConnection.m_Charset = _Charset;
+					FileConnection.m_CommandCharset = CStr("utf8");
+					co_await
+						(
+							g_Dispatch(fg_BlockingActor())
+							/ [FileConnection, Path = Repo.m_Path / _File]()
+							{
+								NPerforce::CPerforceClientThrow Client(FileConnection);
+								Client.f_Login(CStr());
+								Client.f_Sync(Path);
+								Client.f_OpenForEdit(Path);
+							}
+							% "Failed to open the file"
+						)
+					;
+
+					co_return {};
+				}
+			;
+
+			// Put the overlong line at line three to expose a mapping error.
+			CStr LongLine = fg_Repeat("x", 200);
+
+			CStr Settings = "P4PORT={}\nP4USER=tester\nP4CLIENT=TestWork\n"_f << Port;
+			Repo.f_MakePerforceRoot(Settings + "P4CHARSET=iso8859-1\n");
+			Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+			Repo.f_Write(".editorconfig", g_FormatConfiguration);
+			Repo.f_Write("Test.MBuildSystem", "Property\n{\n\tPerforceRoot {Format: true}\n}\n");
+
+			auto fWriteBytes = [&](CStr const &_File, CAnsiStr const &_Bytes)
+				{
+					NContainer::CByteVector Data;
+					Data.f_Insert((uint8 const *)_Bytes.f_GetStr(), _Bytes.f_GetLen());
+					CFile::fs_WriteFile(Data, Repo.m_Path / _File);
+				}
+			;
+
+			auto fValidate = [&]() -> TCUnsafeFuture<CStr>
+				{
+					auto Result = co_await Repo.f_Tool
+						(
+							{
+								"validate"
+								, "--staged"
+								, "--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+							, true
+						)
+					;
+					DMibExpect(Result.m_ExitCode, ==, 1u);
+
+					co_return Result.f_GetCombinedOut();
+				}
+			;
+
+			{
+				// Use a character whose ISO 8859-1 byte sequence differs from UTF-8.
+				DMibTestPath("Latin1");
+				co_await fOpen("iso8859-1", "Mac.txt");
+				fWriteBytes("Mac.txt", CAnsiStr("caf\xE9\rb\r") + CAnsiStr(LongLine.f_GetStr()) + "\r");
+				CStr Output = co_await fValidate();
+				DMibExpect(Output.f_Find("Mac.txt:3:"), >=, 0);
+				DMibExpect(Output.f_Find("Mac.txt:1:"), <, 0);
+			}
+
+			{
+				// p4 strips the UTF-8 BOM for the comparison. Revert the ISO 8859-1 file before changing charsets.
+				DMibTestPath("UTF8BOM");
+				auto RevertConnection = Connection;
+				RevertConnection.m_Charset = "iso8859-1";
+				RevertConnection.m_CommandCharset = CStr("utf8");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [RevertConnection, Path = Repo.m_Path / "Mac.txt"]()
+						{
+							NPerforce::CPerforceClientThrow Client(RevertConnection);
+							Client.f_Login(CStr());
+							Client.f_Revert(Path);
+						}
+						% "Failed to revert the file in ISO 8859-1"
+					)
+				;
+				co_await fOpen("utf8-bom", "Bom.txt");
+				Repo.f_Write(".p4config", Settings + "P4CHARSET=utf8-bom\n");
+				fWriteBytes("Bom.txt", CAnsiStr("\xEF\xBB\xBF" "caf\xC3\xA9\rb\r") + CAnsiStr(LongLine.f_GetStr()) + "\r");
+				CStr Output = co_await fValidate();
+				DMibExpect(Output.f_Find("Bom.txt:3:"), >=, 0);
+				DMibExpect(Output.f_Find("Bom.txt:1:"), <, 0);
+			}
+
+			{
+				// With LineEnd mac, p4 turns a CRLF into two LFs. The formatter counts one line break there.
+				DMibTestPath("MixedLineEnds");
+				co_await fOpen("utf8-bom", "Mixed.txt");
+				fWriteBytes("Mixed.txt", CAnsiStr("\xEF\xBB\xBF" "caf\xC3\xA9\r\nb\r") + CAnsiStr(LongLine.f_GetStr()) + "\r");
+				CStr Output = co_await fValidate();
+				DMibExpect(Output.f_Find("Mixed.txt:3:"), >=, 0);
+				DMibExpect(Output.f_Find("Mixed.txt:1:"), <, 0);
+			}
 
 			co_return {};
 		};

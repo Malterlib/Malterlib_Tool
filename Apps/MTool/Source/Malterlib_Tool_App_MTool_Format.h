@@ -31,6 +31,18 @@ namespace NMib::NTool::NFormat
 		, mc_Failed
 	};
 
+	// Root prefixes used by the project and by the Perforce client.
+	struct CPerforceRootSpelling
+	{
+		static CPerforceRootSpelling fs_Find(NStr::CStr const &_ProjectRoot, NStr::CStr const &_WorkspaceRoot);
+
+		NStr::CStr f_ServerPath(NStr::CStr const &_ProjectPath) const;
+		NStr::CStr f_ProjectPath(NStr::CStr const &_ServerPath) const;
+
+		NStr::CStr m_ProjectRoot;
+		NStr::CStr m_ServerRoot; // Project root spelled as the client maps it.
+	};
+
 	struct CFormatJob
 	{
 		bool f_IsCancelled() const;
@@ -42,8 +54,11 @@ namespace NMib::NTool::NFormat
 		bool m_bResolveSettings = false;                                                   // The worker resolves the settings and display path within m_Root.
 		bool m_bValidateLineLength = false;                                                // Also check max_line_length, on a file the engine does not format too.
 		NGit::EGitTextAttribute m_TextAttribute = NGit::EGitTextAttribute::mc_Unspecified; // Decides text or binary before git's heuristic.
+		bool m_bDecodedIsText = false;                                                     // Treat BOM-marked UTF-16 or UTF-32 as text when no text attribute is set.
 		NStr::CStr m_Source;                                                               // Snapshot contents; empty means read m_Path.
 		bool m_bHasSource = false;
+		NContainer::CByteVector m_SourceBytes;                                             // Snapshot bytes when m_bHasSourceBytes is set and m_bHasSource is clear.
+		bool m_bHasSourceBytes = false;
 		NStorage::TCSharedPointer<NDevelop::CCodeFormattingStyle const> m_pStyle;          // The snapshot's style; the worker resolves one unless m_bHasStyle.
 		bool m_bHasStyle = false;
 		NContainer::TCVector<umint> m_ReportedLines;                                       // Sorted one-based lines to report; empty reports every line.
@@ -299,6 +314,7 @@ namespace NMib::NTool::NFormat
 		bool m_bOwnRepository = false;                                           // A recursive walk enters no repository below the one it starts in, ignored or not.
 		NStorage::TCSharedPointer<NPerforce::CPerforceIgnore> m_pPerforceIgnore; // Of the working directory when it is a Perforce root, whose P4IGNORE a walk follows
 		NContainer::TCSet<NStr::CStr> m_ExcludedDirectories;                     // A recursive walk enters none of them.
+		bool m_bDecodedIsText = false;                                           // Passed to jobs as CFormatJob::m_bDecodedIsText.
 	};
 
 	// One run over every selection: the trees are walked in parallel, a selection's files
@@ -308,6 +324,17 @@ namespace NMib::NTool::NFormat
 	NConcurrency::TCFuture<CFormatRunResult> fg_RunFormat(NContainer::TCVector<CFormatSelection> _Selections, CFormatOptions _Options, CFormatSink _Sink);
 	NStr::CStr fg_DescribeFormatSummary(CFormatSummary const &_Summary, EFormatMode _Mode, fp64 _Seconds);
 	void fg_AddFormatResult(CFormatJobResult const &_Result, CFormatSummary &o_Summary);
+
+	struct CPerforceListedFiles
+	{
+		NContainer::TCVector<NStr::CStr> m_Paths;                             // Unique paths in the project's spelling.
+		NContainer::TCVector<NPerforce::CPerforceClient::CFileStats> m_Stats; // One fstat record per m_Paths entry when _bStats is set.
+		NContainer::TCVector<NStr::CStr> m_Unreadable;                        // Paths the file API cannot address because a name contains a backslash.
+	};
+
+	auto fg_ListPerforceFiles(NPerforce::CPerforceClientThrow &_Client, CPerforceRootSpelling const &_Spelling, NContainer::TCVector<NStr::CStr> const &_Arguments, bool _bStats)
+		-> CPerforceListedFiles
+	;
 
 	// Formats a snapshot as the file at a path would be, with that path's configuration, and gives the result back:
 	// an editor's unsaved buffer. The file at the path is never read or written and need not exist.
@@ -373,12 +400,17 @@ namespace NMib::NTool::NFormat
 
 	struct CPlainFormatDirectives
 	{
-		bool f_IsDisabled(NStr::CStr const &_Line, NStr::CStr const &_AbsolutePath, umint _LineNumber, NStr::CStr &o_Report, umint &o_nErrors);
+		bool f_IsDisabled(NStr::CStr const &_Line, NStr::CStr const &_AbsolutePath, umint _LineNumber, bool _bReported, NStr::CStr &o_Report, umint &o_nErrors);
 		void f_Finish(NStr::CStr const &_AbsolutePath, NStr::CStr &o_Report, umint &o_nErrors);
 
-		umint m_iOffLine = 0; // The line that turned the check off, or zero while it is on
+		umint m_iOffLine = 0;            // The line that turned the check off, or zero while it is on
+		bool m_bOffLineReported = false; // Report an unmatched 'off' only if its line is selected.
 	};
 
+	bool fg_ParsePerforceBaseChangelist(NStr::CStr const &_Base, int64 &o_Changelist);
+	bool fg_GetPerforceChangesArguments(NStr::CStr const &_Root, NStr::CStr const &_Base, NContainer::TCVector<NStr::CStr> &o_Arguments, int64 &o_BaseChangelist, NStr::CStr &o_Error);
 	void fg_NormalizeValidationNuls(NStr::CStr &_Text);
 	NStr::CStr fg_StrFromBytes(void const *_pData, umint _nBytes);
+	bool fg_HasWideTextSignature(NContainer::CByteVector const &_Data);
+	NStr::CStr fg_DecodeWideValidationText(NContainer::CByteVector &&_Data);
 }
