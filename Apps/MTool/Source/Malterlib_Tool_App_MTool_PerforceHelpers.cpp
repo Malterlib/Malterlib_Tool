@@ -94,6 +94,54 @@ CStr fg_AskUser(CBlockingStdInReader &_StdIn, CStr const &_Text)
 	return _StdIn.f_ReadLine().f_Trim(ToTrim);
 }
 
+// Resolve _File with p4 resolve -as, limited to _Changelist when nonzero. Files changed on both sides require review even if
+// Perforce can merge them without conflicts. Return the unresolved files and commands to continue, or an empty report.
+CStr fg_PerforceResolveSafe(CPerforceClientThrow &_Client, CStr const &_File, uint32 _Changelist)
+{
+	_Client.f_ResolveSafe(_File, _Changelist);
+
+	auto Unresolved = _Client.f_GetUnresolvedFiles(_File, _Changelist);
+	if (Unresolved.f_IsEmpty())
+		return {};
+
+	// Pass the connection's settings explicitly. The shell's P4HOST or P4CONFIG may select a different host for a host-bound
+	// workspace.
+	CStr Server = _Client.f_GetActiveServer();
+	CStr User = _Client.f_GetActiveUser();
+	CStr Host = _Client.f_GetActiveHost();
+	CStr Workspace = _Client.f_GetActiveClient();
+
+	// Quote for Bash on all platforms. Single quotes keep shell metacharacters literal, and embedded quotes need escaping.
+	auto fValue = [](CStr const &_Value) -> CStr
+		{
+			return _Value.f_IsEmpty() || fg_StrEscapeBashQuotesNeeded(_Value) ? fg_StrEscapeBashSingleQuotes(_Value) : _Value;
+		}
+	;
+	auto fCommand = [&](CStr const &_Command) -> CStr
+		{
+			CStr Command = "p4 -p {} -u {} -H {} -c {} {}"_f << fValue(Server) << fValue(User) << fValue(Host) << fValue(Workspace) << _Command;
+			if (_Changelist != 0)
+				Command += " -c {}"_f << _Changelist;
+			if (!_File.f_IsEmpty())
+				Command += " " + fValue(_File);
+
+			return Command;
+		}
+	;
+
+	CStr Report = "These files in workspace {} were changed on both sides, which the safe resolve leaves for you to merge:\n"_f << Workspace;
+	for (auto const &File : Unresolved)
+		Report += "\t{} ({} from {}#{})\n"_f << File.m_ClientFile << File.m_ResolveType << File.m_FromFile << File.m_EndFromRev;
+
+	Report += "Merge each file, check the result and mark it resolved, for example with: {}\n"_f << fCommand("resolve");
+	if (_Changelist != 0)
+		Report += "Then submit with: {}\n"_f << fCommand("submit");
+	else
+		Report += "Then submit it.\n";
+
+	return Report;
+}
+
 struct CTool_CreatePerforceClient : public CTool2
 {
 	virtual aint f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> const &_Params) override;
