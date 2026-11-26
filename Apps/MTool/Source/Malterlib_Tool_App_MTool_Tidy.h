@@ -46,7 +46,7 @@ namespace NMib::NTool::NTidy
 		NContainer::TCMap<NStr::CStr, CTidyRepositoryFiles> m_RepositoryFiles; // By location: the files checked repositories check.
 		NStr::CStr m_PerforceRoot;                                             // The checked Perforce root, or empty
 		NContainer::TCMap<NStr::CStr, NStr::CStr> m_PerforceEnvironment;       // Generation environment used for the Perforce connection.
-		NPerforce::CPerforceIgnore::CRegistrySettings m_PerforceRegistry;      // Windows registry settings used to read the Perforce root.
+		NPerforce::CPerforceIgnore::CSettings m_PerforceRootSettings;          // Generation's Perforce settings for m_PerforceRoot.
 		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pCancelled;       // Set when the user aborts: no command starts and the running ones stop.
 		bool m_bSorted = false;                                                // Report the diagnostics in path order once all are done, not as they come.
 		bool m_bShowProgress = false;                                          // Report how many commands are left as they run.
