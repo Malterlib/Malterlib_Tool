@@ -73,33 +73,32 @@ namespace NMib::NTool::NFormat
 	{
 		bool f_IsCancelled() const;
 
-		NStr::CStr m_Path;                                                                 // Absolute path, used for reading, writing, and diagnostics.
-		NStr::CStr m_DisplayPath;                                                          // Repository-relative path used in patch headers.
-		NStr::CStr m_Root;                                                                 // Bounds configuration discovery when the worker resolves the settings.
+		NStr::CStr m_Path;                                                                  // Absolute path, used for reading, writing, and diagnostics.
+		NStr::CStr m_DisplayPath;                                                           // Repository-relative path used in patch headers.
+		NStr::CStr m_Root;                                                                  // Bounds configuration discovery when the worker resolves the settings.
 		NDevelop::CCodeFormattingSettings m_Settings;
-		bool m_bResolveSettings = false;                                                   // The worker resolves the settings and display path within m_Root.
-		bool m_bValidateLineLength = false;                                                // Also check max_line_length, on a file the engine does not format too.
-		NGit::EGitTextAttribute m_TextAttribute = NGit::EGitTextAttribute::mc_Unspecified; // Decides text or binary before git's heuristic.
-		bool m_bDecodedIsText = false;                                                     // Treat BOM-marked UTF-16 or UTF-32 as text when no text attribute is set.
-		NStr::CStr m_Source;                                                               // Snapshot contents; empty means read m_Path.
+		bool m_bResolveSettings = false;                                                    // The worker resolves the settings and display path within m_Root.
+		bool m_bValidateLineLength = false;                                                 // Also check max_line_length, on a file the engine does not format too.
+		NGit::EGitTextAttribute m_TextAttribute = NGit::EGitTextAttribute::mc_Unspecified;  // Decides text or binary before git's heuristic.
+		bool m_bDecodedIsText = false;                                                      // Treat BOM-marked UTF-16 or UTF-32 as text when no text attribute is set.
+		NStr::CStr m_Source;                                                                // Snapshot text when m_bHasSource is set, even if empty.
 		bool m_bHasSource = false;
-		NContainer::CByteVector m_SourceBytes;                                             // Snapshot bytes when m_bHasSourceBytes is set and m_bHasSource is clear.
+		NContainer::CByteVector m_SourceBytes;                                              // Snapshot bytes when m_bHasSourceBytes is set and m_bHasSource is clear.
 		bool m_bHasSourceBytes = false;
-		NStorage::TCSharedPointer<NDevelop::CCodeFormattingStyle const> m_pStyle;          // The snapshot's style; the worker resolves one unless m_bHasStyle.
+		NStorage::TCSharedPointer<NDevelop::CCodeFormattingStyle const> m_pStyle;           // The snapshot's style; the worker resolves one unless m_bHasStyle.
 		bool m_bHasStyle = false;
-		NContainer::TCVector<umint> m_ReportedLines;                                       // Sorted one-based lines to report; empty reports every line.
+		NContainer::TCVector<umint> m_ReportedLines;                                        // Sorted one-based lines to report; empty reports every line.
 		NContainer::TCVector<NDevelop::CCodeFormattingRange> m_ByteRanges;
-		umint m_iFirstLine = 0;                                                            // One-based and inclusive; zero means no line selection.
+		umint m_iFirstLine = 0;                                                             // One-based and inclusive; zero means no line selection.
 		umint m_iLastLine = 0;
 		NDevelop::ECodeRangePolicy m_RangePolicy = NDevelop::ECodeRangePolicy::mc_Expand;
 		EFormatMode m_Mode = EFormatMode::mc_Write;
-		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pCancelled;                   // Once set, the file is left unwritten.
-		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pStopped;                     // The run's own m_pCancelled, set when its selection fails.
-		NStr::CStr m_PatchRoot;                                                            // With m_bResolveSettings, what patch paths are relative to, when not m_Root.
-		NStorage::TCSharedPointer<CFormatPerforceWorkspace> m_pPerforceWorkspace;          // Open read-only files here. Without a workspace, consult project .p4config outside Git.
-		NStr::CStr m_ProjectRoot;                                                          // Build system base directory. Empty for standalone formatting.
-		// Settings for .p4config lookup under m_ProjectRoot.
-		NStorage::TCSharedPointer<CFormatPerforceEnvironment const> m_pPerforceEnvironment;
+		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pCancelled;                    // Once set, the file is left unwritten.
+		NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> m_pStopped;                      // The run's own m_pCancelled, set when its selection fails.
+		NStr::CStr m_PatchRoot;                                                             // With m_bResolveSettings, what patch paths are relative to, when not m_Root.
+		NStorage::TCSharedPointer<CFormatPerforceWorkspace> m_pPerforceWorkspace;           // Open read-only files here. Without a workspace, consult project .p4config outside Git.
+		NStr::CStr m_ProjectRoot;                                                           // Build system base directory. Empty for standalone formatting.
+		NStorage::TCSharedPointer<CFormatPerforceEnvironment const> m_pPerforceEnvironment; // Settings for .p4config lookup under m_ProjectRoot.
 	};
 
 	struct CFormatJobResult
