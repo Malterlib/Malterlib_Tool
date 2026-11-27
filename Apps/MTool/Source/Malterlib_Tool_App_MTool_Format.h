@@ -10,6 +10,7 @@
 #include <Mib/Develop/EditorConfig>
 #include <Mib/Function/Function>
 #include <Mib/Git/Ignore>
+#include <Mib/Perforce/FileNames>
 #include <Mib/Perforce/Ignore>
 #include <Mib/Perforce/Wrapper>
 
@@ -32,18 +33,6 @@ namespace NMib::NTool::NFormat
 		, mc_Failed
 	};
 
-	// Root prefixes used by the project and by the Perforce client.
-	struct CPerforceRootSpelling
-	{
-		static CPerforceRootSpelling fs_Find(NStr::CStr const &_ProjectRoot, NStr::CStr const &_WorkspaceRoot);
-
-		NStr::CStr f_ServerPath(NStr::CStr const &_ProjectPath) const;
-		NStr::CStr f_ProjectPath(NStr::CStr const &_ServerPath) const;
-
-		NStr::CStr m_ProjectRoot;
-		NStr::CStr m_ServerRoot; // Project root spelled as the client maps it.
-	};
-
 	// Project .p4config lookup uses the same environment and registry settings as generation.
 	struct CFormatPerforceEnvironment
 	{
@@ -61,12 +50,12 @@ namespace NMib::NTool::NFormat
 		void f_Close();
 
 	private:
-		NThread::CMutual mp_Lock;          // Serializes use of the Perforce client.
+		NThread::CMutual mp_Lock;                     // Serializes use of the Perforce client.
 		NStr::CStr mp_Root;
 		NPerforce::CPerforceIgnore::CSettings mp_Settings;
 		NContainer::TCMap<NStr::CStr, NStr::CStr> mp_Environment;
 		NStorage::TCUniquePointer<NPerforce::CPerforceClientThrow> mp_pClient;
-		CPerforceRootSpelling mp_Spelling; // Project and workspace spellings of mp_Root.
+		NPerforce::CPerforceRootSpelling mp_Spelling; // Project and workspace spellings of mp_Root.
 	};
 
 	struct CFormatJob
@@ -365,7 +354,7 @@ namespace NMib::NTool::NFormat
 		NContainer::TCVector<NStr::CStr> m_Unreadable;                        // Paths the file API cannot address because a name contains a backslash.
 	};
 
-	auto fg_ListPerforceFiles(NPerforce::CPerforceClientThrow &_Client, CPerforceRootSpelling const &_Spelling, NContainer::TCVector<NStr::CStr> const &_Arguments, bool _bStats)
+	auto fg_ListPerforceFiles(NPerforce::CPerforceClientThrow &_Client, NPerforce::CPerforceRootSpelling const &_Spelling, NContainer::TCVector<NStr::CStr> const &_Arguments, bool _bStats)
 		-> CPerforceListedFiles
 	;
 

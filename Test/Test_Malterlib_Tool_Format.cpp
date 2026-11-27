@@ -1792,6 +1792,11 @@ namespace NMib::NTool
 			SecondFiles.f_Insert({"Excluded/Large.dat", "new\n"});
 			OpenedFiles.f_Insert("Excluded/Large.dat");
 
+			// Use filenames matched by '...' to detect an accidental wildcard open.
+			FirstFiles.f_Insert({"Sample-One.cpp", gc_Formatted});
+			FirstFiles.f_Insert({"Sample-Two.cpp", gc_Formatted});
+			FirstFiles.f_Insert({"Deleted.cpp", gc_Formatted});
+
 			// A blank context line still counts toward the diff hunk range.
 			FirstFiles.f_Insert({"Blank.cpp", "int g_A;\n\nint g_B;\n"});
 			OpenedFiles.f_Insert("Blank.cpp");
@@ -1829,15 +1834,18 @@ namespace NMib::NTool
 			// Simulate an unopened workspace edit and restore the write protection.
 			Repo.f_Write("Unopened.cpp", gc_Unformatted);
 			Repo.f_Write("With@At/Special%Name.cpp", gc_Unformatted);
-			for (auto pName : {"Changed.cpp", "Unopened.cpp", "With@At/Special%Name.cpp"})
-			{
-				auto Path = Repo.m_Path / pName;
+			auto fMakeReadOnly = [&](CStr const &_Name)
+				{
+					auto Path = Repo.m_Path / _Name;
 #ifdef DPlatformFamily_Windows
-				CFile::fs_SetAttributes(Path, CFile::fs_GetAttributes(Path) | EFileAttrib_ReadOnly);
+					CFile::fs_SetAttributes(Path, CFile::fs_GetAttributes(Path) | EFileAttrib_ReadOnly);
 #else
-				CFile::fs_SetAttributes(Path, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_GroupRead | EFileAttrib_EveryoneRead);
+					CFile::fs_SetAttributes(Path, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_GroupRead | EFileAttrib_EveryoneRead);
 #endif
-			}
+				}
+			;
+			for (auto pName : {"Changed.cpp", "Unopened.cpp", "With@At/Special%Name.cpp"})
+				fMakeReadOnly(pName);
 
 			// Reject matching p4 commands to check what validation sends to the server.
 			// Invoke the script through a shell because Windows cannot launch it directly.
@@ -2009,6 +2017,39 @@ namespace NMib::NTool
 					DMibTestPath(pDepotFile);
 					DMibExpect(Opened.f_Contains(pDepotFile), >=, 0);
 				}
+			}
+
+			{
+				// Keep both files unchanged: p4 cannot escape '...' in the first name, and p4 edit leaves the other file
+				// open for delete.
+				DMibTestPath("FormatNotOpenable");
+				co_await
+					(
+						g_Dispatch(fg_BlockingActor())
+						/ [Connection, Workspace = Repo.m_Path]()
+						{
+							NPerforce::CPerforceClientThrow Client(Connection);
+							Client.f_Login(CStr());
+							Client.f_Delete(Workspace / "Deleted.cpp");
+						}
+						% "Failed to open the file for delete"
+					)
+				;
+				Repo.f_Write("Deleted.cpp", gc_Unformatted);
+				Repo.f_Write("Sample...cpp", gc_Unformatted);
+				fMakeReadOnly("Deleted.cpp");
+				fMakeReadOnly("Sample...cpp");
+
+				auto Result = co_await fRun({"format"});
+				DMibExpect(Result.m_ExitCode, !=, 0u);
+				CStr Output = Result.f_GetCombinedOut();
+				DMibExpect(Output.f_Find("Sample...cpp: is read-only and could not be opened for edit in Perforce"), >=, 0);
+				DMibExpect(Output.f_Find("Deleted.cpp: is read-only and could not be opened for edit in Perforce"), >=, 0);
+				DMibExpect(CFile::fs_ReadStringFromFile(Repo.m_Path / "Sample...cpp", true), ==, gc_Unformatted);
+				DMibExpect(CFile::fs_ReadStringFromFile(Repo.m_Path / "Deleted.cpp", true), ==, gc_Unformatted);
+				auto Opened = co_await fOpened();
+				DMibExpect(Opened.f_Contains("//Streams/Main/Sample-One.cpp"), <, 0);
+				DMibExpect(Opened.f_Contains("//Streams/Main/Sample-Two.cpp"), <, 0);
 			}
 
 			co_return {};

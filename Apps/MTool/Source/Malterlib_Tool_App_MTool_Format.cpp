@@ -898,10 +898,10 @@ namespace NMib::NTool::NFormat
 								// Search for .p4config only within the project. P4PORT can name a command, so config outside
 								// the project must not participate.
 								auto const &Settings = *pPerforceEnvironment;
-								if (auto pClient = NPerforce::CPerforceClientThrow::fs_GetFromP4Config(Path, Settings.m_Environment, Settings.m_Registry, ProjectRoot))
+								CStr FileName;
+								if (auto pClient = NPerforce::CPerforceClientThrow::fs_GetFromP4ConfigForFile(Path, Settings.m_Environment, Settings.m_Registry, ProjectRoot, FileName))
 								{
-									auto Spelling = CPerforceRootSpelling::fs_Find(CFile::fs_GetPath(Path), pClient->f_GetClientRoot());
-									pClient->f_OpenForEdit(NPerforce::CPerforceClient::fs_EscapeFileName(Spelling.f_ServerPath(Path)));
+									pClient->f_OpenForWrite(FileName);
 									bOpenedForEdit = true;
 								}
 							}
@@ -1013,12 +1013,12 @@ namespace NMib::NTool::NFormat
 		{
 			TCUniquePointer<NPerforce::CPerforceClientThrow> pClient = fg_Construct(NPerforce::CPerforceClient::fs_GetConnectionInfo(mp_Root, mp_Settings, mp_Environment));
 			pClient->f_Login(CStr(), mp_Root);
-			mp_Spelling = CPerforceRootSpelling::fs_Find(mp_Root, pClient->f_GetClientRoot());
+			mp_Spelling = NPerforce::CPerforceRootSpelling::fs_Find(mp_Root, pClient->f_GetClientRoot());
 			mp_pClient = fg_Move(pClient);
 		}
 
-		// Escape file spec metacharacters so p4 opens the literal path.
-		mp_pClient->f_OpenForEdit(NPerforce::CPerforceClient::fs_EscapeFileName(mp_Spelling.f_ServerPath(_Path)));
+		// Escape Perforce file spec metacharacters and reject '...', which p4 cannot escape as a literal.
+		mp_pClient->f_OpenForWrite(mp_Spelling.f_ServerFileName(_Path));
 	}
 
 	// Call on a blocking actor after all jobs that can open files have finished.
@@ -1028,34 +1028,11 @@ namespace NMib::NTool::NFormat
 		mp_pClient.f_Clear();
 	}
 
-	// p4 matches paths using the client spec's root spelling. Keep a project path already under that root, including a
-	// mapped link.
-	// Otherwise resolve the directories and find the workspace ancestor by identity. Windows keeps symlink spellings.
-	// If the project is outside the workspace, keep its path so p4 can report the mapping error.
-	CPerforceRootSpelling CPerforceRootSpelling::fs_Find(CStr const &_ProjectRoot, CStr const &_WorkspaceRoot)
-	{
-		CPerforceRootSpelling Spelling{.m_ProjectRoot = _ProjectRoot, .m_ServerRoot = _ProjectRoot};
-
-		// Normalize p4's separators before comparing paths.
-		CStr WorkspaceRoot = NPerforce::fg_MalterlibPath(_WorkspaceRoot);
-		if (WorkspaceRoot.f_IsEmpty() || NPerforce::fg_IsLexicallyIn(_ProjectRoot, WorkspaceRoot))
-			return Spelling;
-
-		CStr Relative;
-		CStr ResolvedRoot = NPerforce::CPerforceIgnore::fs_ResolveDirectory(_WorkspaceRoot);
-		if (!CFile::fs_FindAncestorByIdentity(NPerforce::CPerforceIgnore::fs_ResolveDirectory(_ProjectRoot), ResolvedRoot, Relative))
-			return Spelling;
-
-		Spelling.m_ServerRoot = CFile::fs_AppendPath(WorkspaceRoot, Relative);
-
-		return Spelling;
-	}
-
 	// Deduplicate fstat results by project path because a revision range may list the same file repeatedly.
 	// Outside Windows, report names containing backslashes separately because Malterlib would read them as paths with
 	// separators.
 	// With _bStats, keep the fstat records in the same order as the paths.
-	CPerforceListedFiles fg_ListPerforceFiles(NPerforce::CPerforceClientThrow &_Client, CPerforceRootSpelling const &_Spelling, TCVector<CStr> const &_Arguments, bool _bStats)
+	CPerforceListedFiles fg_ListPerforceFiles(NPerforce::CPerforceClientThrow &_Client, NPerforce::CPerforceRootSpelling const &_Spelling, TCVector<CStr> const &_Arguments, bool _bStats)
 	{
 		auto Arguments = _Arguments;
 		Arguments.f_Insert(NPerforce::CPerforceClient::fs_EscapeFileName(_Spelling.m_ServerRoot) / "...");
@@ -1083,26 +1060,6 @@ namespace NMib::NTool::NFormat
 		}
 
 		return Listed;
-	}
-
-	// Translate the prefix for paths under m_ProjectRoot. Leave other paths alone.
-	CStr CPerforceRootSpelling::f_ServerPath(CStr const &_ProjectPath) const
-	{
-		CStr Relative;
-		if (m_ServerRoot == m_ProjectRoot || !NPerforce::fg_IsLexicallyIn(_ProjectPath, m_ProjectRoot, Relative))
-			return _ProjectPath;
-
-		return CFile::fs_AppendPath(m_ServerRoot, Relative);
-	}
-
-	// Translate the prefix for paths under m_ServerRoot. Leave other paths alone.
-	CStr CPerforceRootSpelling::f_ProjectPath(CStr const &_ServerPath) const
-	{
-		CStr Relative;
-		if (m_ServerRoot == m_ProjectRoot || !NPerforce::fg_IsLexicallyIn(_ServerPath, m_ServerRoot, Relative))
-			return _ServerPath;
-
-		return CFile::fs_AppendPath(m_ProjectRoot, Relative);
 	}
 
 	umint fg_GetDefaultFormatJobs()

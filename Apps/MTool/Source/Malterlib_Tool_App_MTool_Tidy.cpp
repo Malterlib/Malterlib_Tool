@@ -1049,7 +1049,7 @@ namespace NMib::NTool::NTidy
 					Client.f_Login(CStr(), _Root);
 
 					// p4 needs workspace-spelled paths even when the project's root is reached through a symlink.
-					auto Spelling = NFormat::CPerforceRootSpelling::fs_Find(_Root, Client.f_GetClientRoot());
+					auto Spelling = NPerforce::CPerforceRootSpelling::fs_Find(_Root, Client.f_GetClientRoot());
 					auto Found = NFormat::fg_ListPerforceFiles(Client, Spelling, Arguments, false);
 					NFormat::CPerforceListedFiles Changed;
 					Changed.m_Unreadable = fg_Move(Found.m_Unreadable);
