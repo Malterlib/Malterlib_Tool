@@ -510,6 +510,17 @@ namespace NMib::NTool::NTestHelpers
 		f_Write(".p4config", _Config);
 	}
 
+	// Apply the same write protection as Perforce does for an unopened file.
+	void CRepositoryFixture::f_MakeReadOnly(CStr const &_Name) const
+	{
+		CStr Path = m_Path / _Name;
+#ifdef DPlatformFamily_Windows
+		CFile::fs_SetAttributes(Path, CFile::fs_GetAttributes(Path) | EFileAttrib_ReadOnly);
+#else
+		CFile::fs_SetAttributes(Path, EFileAttrib_UnixAttributesValid | EFileAttrib_UserRead | EFileAttrib_GroupRead | EFileAttrib_EveryoneRead);
+#endif
+	}
+
 	// Isolate the child tools from the user's Perforce environment, enviro file and Windows registry settings.
 	// P4CONFIG=.p4config makes p4 read the same config files as MTool.
 	void CRepositoryFixture::f_SetPerforceEnvironment()
