@@ -366,7 +366,7 @@ namespace NMib::NTool
 					Tidy.f_Configure("");
 					auto Result = co_await Tidy.f_Run({});
 					DMibExpect(Result.m_ExitCode, ==, 0u);
-					DMibExpect(Result.f_GetCombinedOut().f_Find("No repository sets Repository.Tidy"), >=, 0);
+					DMibExpect(Result.f_GetCombinedOut().f_Find("No selected repository sets Repository.Tidy"), >=, 0);
 					DMibExpect(Tidy.f_Checked(), ==, TCVector<CStr>{});
 				}
 
@@ -770,7 +770,7 @@ namespace NMib::NTool
 					Tidy.f_ConfigurePerforceRoot("{Enabled: false}");
 					auto Result = co_await Tidy.f_Run({});
 					DMibExpect(Result.m_ExitCode, ==, 0u);
-					DMibExpect(Result.f_GetCombinedOut().f_Find("No repository sets Repository.Tidy"), >=, 0);
+					DMibExpect(Result.f_GetCombinedOut().f_Find("No selected repository sets Repository.Tidy"), >=, 0);
 				}
 
 				co_return {};
