@@ -601,7 +601,7 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 
 							if (Locations.f_IsEmpty())
 							{
-								*_pCommandLine %= "No repository sets Repository.Format\n";
+								*_pCommandLine %= "No selected repository sets Repository.Format\n";
 
 								co_return CBuildSystem::ERetry_None;
 							}
@@ -809,7 +809,7 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 
 							if (Locations.f_IsEmpty())
 							{
-								*_pCommandLine %= "No repository sets Repository.Format\n";
+								*_pCommandLine %= "No selected repository sets Repository.Format\n";
 
 								co_return CBuildSystem::ERetry_None;
 							}
@@ -1218,7 +1218,7 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 
 							if (RunOptions.m_CheckedRepositories.f_IsEmpty())
 							{
-								*_pCommandLine %= "No repository sets Repository.Tidy.Enabled\n";
+								*_pCommandLine %= "No selected repository sets Repository.Tidy.Enabled\n";
 
 								co_return CBuildSystem::ERetry_None;
 							}

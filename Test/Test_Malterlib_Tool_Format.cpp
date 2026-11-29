@@ -1643,6 +1643,14 @@ namespace NMib::NTool
 			}
 
 			{
+				// Select only Lib, which has no formatting opt-in.
+				DMibTestPath("NameFilterListWithoutRoot");
+				auto Result = co_await fFormat({"--check", "-n", "[\"Lib\"]"});
+				DMibExpect(Result.m_ExitCode, ==, 0u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("No selected repository sets Repository.Format"), >=, 0);
+			}
+
+			{
 				DMibTestPath("Diff");
 				auto Result = co_await fFormat({"--diff"});
 				CStr Output = Result.f_GetCombinedOut();
@@ -1678,7 +1686,7 @@ namespace NMib::NTool
 				;
 				DMibExpect(Result.m_ExitCode, ==, 1u);
 				CStr Output = Result.f_GetCombinedOut();
-				DMibExpect(Output.f_Find("No repository sets Repository.Format"), <, 0);
+				DMibExpect(Output.f_Find("No selected repository sets Repository.Format"), <, 0);
 				DMibExpect(Output.f_Find("Source.cpp:"), >=, 0);
 				DMibExpect(Output.f_Find("in 2 formatted file(s)"), >=, 0);
 				DMibExpect(Output.f_Find("generated"), <, 0);
@@ -1711,7 +1719,7 @@ namespace NMib::NTool
 				fConfigure("{Format: false}");
 				auto Result = co_await fFormat({"--check"});
 				DMibExpect(Result.m_ExitCode, ==, 0u);
-				DMibExpect(Result.f_GetCombinedOut().f_Find("No repository sets Repository.Format"), >=, 0);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("No selected repository sets Repository.Format"), >=, 0);
 			}
 
 			{
@@ -4545,7 +4553,7 @@ namespace NMib::NTool
 			;
 			CStr Output = Result.f_GetCombinedOut();
 			DMibExpect(Output.f_Find("Source.cpp"), <, 0);
-			DMibExpect(Output.f_Find("No repository sets Repository.Format"), >=, 0);
+			DMibExpect(Output.f_Find("No selected repository sets Repository.Format"), >=, 0);
 
 			co_return {};
 		};
