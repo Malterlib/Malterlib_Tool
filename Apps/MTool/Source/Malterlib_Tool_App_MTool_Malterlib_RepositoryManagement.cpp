@@ -144,6 +144,7 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 					, "Default"_o= _Default
 					, "Description"_o= "Only run command no repositories of specified type.\n"
 					"Repository type is specified in the build system with Repository.Type\n"
+					"A Perforce root, which list-commits, format, validate, tidy and check-license include, has type Root\n"
 				}
 			;
 		}
@@ -797,9 +798,10 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 								co_return Retry;
 							}
 
-							// Require a selected Perforce root for --perforce-base even if the selection is empty.
+							// An explicitly empty name filter skips validation, including the requirement for a selected
+							// Perforce root.
 							bool bPerforceRoot = PerforceRoot && Locations.f_Contains(PerforceRoot) >= 0;
-							if (!bPerforceRoot && PerforceBase)
+							if (!bPerforceRoot && PerforceBase && !RepoFilter.f_MatchesNoNames())
 							{
 								*_pCommandLine %= "--perforce-base gives the base of a Perforce root, and none is validated\n";
 								pOutcome->m_ExitCode = 2;
@@ -1387,10 +1389,11 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 			(
 				{
 					"Names"_o= _o["branch"]
-					, "Description"_o= "Check out branch for root repository and update all repositories.\n"
+					, "Description"_o= "Check out branch for root repository and update all repositories, or with --force for the repositories that -n selects; an empty -n does nothing.\n"
 					"Use --force to check out the branch for matching repositories using git checkout -B,"
 					" keeping the current HEAD and any untracked files.\n"
-					"Repository filters are only available with --force.\n"
+					"Without --force, an empty -n does nothing whatever the other filters,"
+					" and the only other filter that selects repositories allowed is a -n that has a '*' among its wildcards.\n"
 					, "Category"_o= "Repository management"
 					, "Options"_o=
 					{
@@ -1456,10 +1459,12 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 			(
 				{
 					"Names"_o= _o["unbranch"]
-					, "Description"_o= "Check out the default branch for root repository and update all repositories.\n"
+					, "Description"_o= "Check out the default branch for root repository and update all repositories,"
+					" or with --force for the repositories that -n selects; an empty -n does nothing.\n"
 					"Use --force to check out the default branch for matching repositories using git checkout -B,"
 					" keeping the current HEAD and any untracked files.\n"
-					"Repository filters are only available with --force.\n"
+					"Without --force, an empty -n does nothing whatever the other filters,"
+					" and the only other filter that selects repositories allowed is a -n that has a '*' among its wildcards.\n"
 					, "Category"_o= "Repository management"
 					, "Options"_o=
 					{

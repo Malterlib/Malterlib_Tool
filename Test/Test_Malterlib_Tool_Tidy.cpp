@@ -1139,6 +1139,42 @@ namespace NMib::NTool
 				DMibExpect(Result.f_GetCombinedOut().f_Find("Perforce"), <, 0);
 				DMibExpect(Result.m_ExitCode, ==, 0u);
 
+				// The name filter includes '.'. Only the Root type should reach the deliberately unreachable server.
+				for (auto &Type : TCVector<CStr>{"Root", "Other"})
+				{
+					DMibTestPath("RepositoryType '{}'"_f << Type);
+					auto Result = co_await Repo.f_Tool
+						(
+							{
+								"list-commits"
+								, "-n"
+								, "Elsewhere,."
+								, "--repo-type"
+								, Type
+								, "--skip-update"
+								, "--no-color"
+								, "--build-system"
+								, Repo.m_Path / "Test.MBuildSystem"
+								, "--output-directory"
+								, Repo.m_Root / "output"
+								, "--no-use-user-settings"
+								, "--no-use-cached-environment"
+							}
+							, true
+						)
+					;
+					if (Type == "Root")
+					{
+						DMibExpect(Result.f_GetCombinedOut().f_Find("Connect to server failed"), >=, 0);
+						DMibExpect(Result.m_ExitCode, !=, 0u);
+					}
+					else
+					{
+						DMibExpect(Result.f_GetCombinedOut().f_Find("Connect to server failed"), <, 0);
+						DMibExpect(Result.m_ExitCode, ==, 0u);
+					}
+				}
+
 				co_return {};
 			};
 

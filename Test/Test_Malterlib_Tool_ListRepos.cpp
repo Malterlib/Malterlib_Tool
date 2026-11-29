@@ -186,6 +186,13 @@ namespace NMib::NTool
 			auto BranchedOnItself = co_await Checkout.f_Mib({"branch", "Filtered", "--base-branch", "Filtered", "-n", "[]"});
 			DMibExpect(BranchedOnItself.m_ExitCode, ==, 0);
 			DMibExpectFalse(CFile::fs_FileExists(Repo.m_Path / ".malterlib-base"));
+			for (auto &Name : TCVector<CStr>{".", "Repos/A", "Repos/B", "Repos/C"})
+			{
+				DMibTestPath("NotBranchedWithBase '{}'"_f << Name);
+				CStr Path = Name == "." ? Repo.m_Path : Repo.m_Path / Name;
+				DMibExpect(co_await Checkout.f_GitIn(Path, {"branch", "--show-current"}), ==, "main");
+				DMibExpect(co_await Checkout.f_GitIn(Path, {"branch", "--list", "Filtered"}), ==, "");
+			}
 
 			// The implicit root matches '.' even without a Repository definition.
 			{

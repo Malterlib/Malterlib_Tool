@@ -1643,7 +1643,7 @@ namespace NMib::NTool
 			}
 
 			{
-				// Select only Lib, which has no formatting opt-in.
+				// Only Lib is selected, and its configuration disables formatting.
 				DMibTestPath("NameFilterListWithoutRoot");
 				auto Result = co_await fFormat({"--check", "-n", "[\"Lib\"]"});
 				DMibExpect(Result.m_ExitCode, ==, 0u);
@@ -1723,10 +1723,11 @@ namespace NMib::NTool
 			}
 
 			{
-				// A Perforce base requires a root even when there are no other validation jobs.
-				DMibTestPath("PerforceBaseWithoutRoot");
-				auto Result = co_await Repo.f_Tool
-					(
+				// The base requires a selected Perforce root unless -n is explicitly empty.
+				for (auto &NameFilter : TCVector<TCVector<CStr>>{{}, {"-n", "[\"Other\"]"}, {"-n", "[]"}})
+				{
+					DMibTestPath("PerforceBaseWithoutRoot '{}'"_f << CStr::fs_Join(NameFilter, " "));
+					TCVector<CStr> Params
 						{
 							"validate"
 							, "--perforce-base"
@@ -1740,11 +1741,46 @@ namespace NMib::NTool
 							, "--no-use-user-settings"
 							, "--no-use-cached-environment"
 						}
+					;
+					Params.f_Insert(NameFilter);
+
+					auto Result = co_await Repo.f_Tool(fg_Move(Params), true);
+					if (NameFilter.f_Contains("[]") >= 0)
+						DMibExpect(Result.m_ExitCode, ==, 0u);
+					else
+					{
+						DMibExpect(Result.m_ExitCode, ==, 2u);
+						DMibExpect(Result.f_GetCombinedOut().f_Find("--perforce-base gives the base of a Perforce root, and none is validated"), >=, 0);
+					}
+				}
+			}
+
+			{
+				// An empty -n skips the Perforce base even when the root opts in to formatting.
+				DMibTestPath("PerforceBaseWithEmptyFilter");
+				fConfigure("{Format: true}");
+				auto Result = co_await Repo.f_Tool
+					(
+						{
+							"validate"
+							, "--perforce-base"
+							, "@1"
+							, "-n"
+							, "[]"
+							, "--skip-update"
+							, "--no-color"
+							, "--build-system"
+							, Repo.m_Path / "Test.MBuildSystem"
+							, "--output-directory"
+							, Repo.m_Root / "output"
+							, "--no-use-user-settings"
+							, "--no-use-cached-environment"
+						}
 						, true
 					)
 				;
-				DMibExpect(Result.m_ExitCode, ==, 2u);
-				DMibExpect(Result.f_GetCombinedOut().f_Find("--perforce-base gives the base of a Perforce root, and none is validated"), >=, 0);
+				DMibExpect(Result.m_ExitCode, ==, 0u);
+				DMibExpect(Result.f_GetCombinedOut().f_Find("No selected repository sets Repository.Format"), >=, 0);
 			}
 
 			co_return {};

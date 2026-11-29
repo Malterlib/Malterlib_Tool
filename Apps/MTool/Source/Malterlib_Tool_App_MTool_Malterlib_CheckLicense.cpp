@@ -26,6 +26,7 @@ void CTool_Malterlib::f_Register_CheckLicense(CDistributedAppCommandLineSpecific
 					, "Default"_o= _Default
 					, "Description"_o= "Only run command on repositories of specified type.\n"
 					"Repository type is specified in the build system with Repository.Type\n"
+					"A Perforce root, which list-commits, format, validate, tidy and check-license include, has type Root\n"
 				}
 			;
 		}
