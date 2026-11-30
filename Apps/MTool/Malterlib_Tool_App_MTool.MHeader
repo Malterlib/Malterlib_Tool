@@ -157,12 +157,6 @@ Property
 
 %Workspace "MTool"
 {
-	Compile
-	{
-		!!CompileDialect "C"
-		PreprocessorDefines += "CMAKE_MALTERLIB_EXEFS"
-	}
-
 	Property
 	{
 		!!MToolEmbedCMake true

@@ -30,6 +30,13 @@ Property
 
 %Import "../../External/CMake/CMakeLists.txt"
 {
+	// Load CMake modules and templates from the executable's ExeFS.
+	Compile
+	{
+		!!CompileDialect "C"
+		PreprocessorDefines += "CMAKE_MALTERLIB_EXEFS"
+	}
+
 	Import.CMake_CacheExcludePatterns =+ ["*.tcl", "*/Testing/*", "*/Tests/*", "*.qs"]
 
 	Import.CMake_FullRebuildVersion `@(Import.CMake_FullRebuildVersion).1`
@@ -425,11 +432,6 @@ Property.MalterlibEnableCMakeProject: bool = false
 {
 	!!MalterlibEnableCMakeProject true
 
-	Compile
-	{
-		!!CompileDialect "C"
-		PreprocessorDefines += "CMAKE_MALTERLIB_EXEFS"
-	}
 	%Target "Exe_cmake"
 	{
 		%Dependency "Lib_Malterlib"
@@ -712,7 +714,7 @@ Property
 
 	MalterlibTests =+ "Malterlib_Tool"
 	MalterlibTestFiles_Malterlib_Tool: [type(CEntity)] = ["Test/*.cpp"->MakeAbsolute()]
-	// The dependencies are appended, as an append to a property drops its default value
+	// Initialize the list explicitly because appending discards the property default. ImportTest needs MTool's embedded CMake.
 	MalterlibTestDependencies_Malterlib_Tool: [type(CEntity)] = []
 	MalterlibTestDependencies_Malterlib_Tool =+ [
 		{
@@ -720,8 +722,8 @@ Property
 			, Properties: {
 				Dependency.Target: "Malterlib_Tool_MTool"
 				, Dependency.TargetProperties: {
-					MToolEmbedCMake: false
-					, MalterlibBuildSystemEmbedCMake: false
+					MToolEmbedCMake: true
+					, MalterlibBuildSystemEmbedCMake: true
 					, MToolBuildHelperTools: false
 					, MalterlibTestApp: true
 					, MalterlibGenerateScheme: false
@@ -752,6 +754,19 @@ Property
 	]
 	{
 		!!PlatformFamily "Windows"
+	}
+}
+
+// In Tests, the build system calls embedded CMake as MToolCMake. CMake needs libc++ type information.
+Property
+{
+	MalterlibBuildSystemEmbedCMake true
+	{
+		!!Workspace:Workspace.Name "Tests"
+	}
+	ForceEnableDynamicTypeInfoLibCXX true
+	{
+		!!Workspace:Workspace.Name "Tests"
 	}
 }
 
