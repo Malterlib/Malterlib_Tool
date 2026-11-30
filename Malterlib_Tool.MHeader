@@ -856,13 +856,16 @@ Property
 		!MalterlibHostToolsBuildSystem true
 	}
 
-	Property.HostToolsTargets ["Com_TestHostTool"]
+	Property
+	{
+		HostToolsTargets ["Com_TestHostTool"]
+		HostToolsOutputs [MalterlibToolTestHostToolFile]
+	}
 
 	Target
 	{
 		Type "Tool"
 		Group "Tools/Test"
-		CommandLine_Outputs =+ MalterlibToolTestHostToolFile
 	}
 }
 
