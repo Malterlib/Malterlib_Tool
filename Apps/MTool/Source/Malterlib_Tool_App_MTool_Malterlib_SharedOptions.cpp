@@ -37,6 +37,13 @@ void CTool_Malterlib::f_Register_SharedOptions(CDistributedAppCommandLineSpecifi
 					, "Default"_o= fg_GetSys()->f_GetEnvironmentVariable("Malterlib_BuildSystem", BuildSystemFiles.f_GetLen() == 1 ? BuildSystemFiles[0] : CStr())
 					, "Description"_o= "The root build system file."
 				}
+				, "BaseDirectory?"_o=
+				{
+					"Names"_o= _o["--base-directory"]
+					, "Default"_o= fg_GetSys()->f_GetEnvironmentVariable("Malterlib_BaseDirectory", "")
+					, "Description"_o= "The base directory of the build system, which its files build source paths from.\n"
+					"Leave empty for the directory of the build system file.\n"
+				}
 				, "Generator?"_o=
 				{
 					"Names"_o= _o["--generator"]

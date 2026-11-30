@@ -75,6 +75,7 @@ CGenerateOptions CTool_Malterlib::fs_ParseSharedOptions(NEncoding::CEJsonSorted 
 	CGenerateOptions GenerateOptions;
 	auto &GenerateSettings = GenerateOptions.m_Settings;
 	GenerateSettings.m_SourceFile = fs_GetFileNameOrEmpty(_Params["BuildSystem"], CurrentDirectory);
+	GenerateSettings.m_BaseDirectory = fs_GetFileNameOrEmpty(_Params["BaseDirectory"], CurrentDirectory);
 	GenerateSettings.m_OutputDir = fs_GetFileNameOrEmpty(_Params["OutputDirectory"], CurrentDirectory);
 	GenerateSettings.m_Generator = _Params["Generator"].f_String();
 	if (GenerateSettings.m_Generator.f_IsEmpty())
@@ -82,7 +83,7 @@ CGenerateOptions CTool_Malterlib::fs_ParseSharedOptions(NEncoding::CEJsonSorted 
 
 	// If using Ninja generator and MalterlibVisualStudioVersion is not set, determine it from installed VS versions
 	if (GenerateSettings.m_Generator.f_StartsWith("Ninja") && !GenerateSettings.m_Environment.f_FindEqual("MalterlibVisualStudioVersion"))
-		GenerateSettings.m_Environment["MalterlibVisualStudioVersion"] = fs_DefaultVisualStudioVersion(CFile::fs_GetPath(GenerateSettings.m_SourceFile));
+		GenerateSettings.m_Environment["MalterlibVisualStudioVersion"] = fs_DefaultVisualStudioVersion(GenerateSettings.f_BaseDirectory());
 
 	if (GenerateSettings.m_SourceFile.f_IsEmpty())
 		DMibError("You must specify a valid build sytem file with --build-system");
