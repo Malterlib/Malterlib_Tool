@@ -178,14 +178,14 @@ namespace NMib::NTool
 					auto Opened = co_await fOpened(0);
 					co_await fSetLineEnd("local", Pins);
 
-					DMibExpect(ListCommits.m_ExitCode, ==, 0u);
+					DMibExpect(ListCommits.m_ExitCode, ==, 0u)(ListCommits.f_GetCombinedOut());
 					DMibExpect(ListCommits.f_GetCombinedOut().f_Find("Unreconciled"), <, 0);
 					DMibExpect(ListCommits.f_GetCombinedOut().f_Find(CStr("From @{}"_f << FirstPinsChangelist)), >=, 0);
 					DMibExpect(ListCommits.f_GetCombinedOut().f_Find(CStr("To   @{}"_f << SecondPinsChangelist)), >=, 0);
-					DMibExpect(ListCommitsToWorkspace.m_ExitCode, ==, 0u);
+					DMibExpect(ListCommitsToWorkspace.m_ExitCode, ==, 0u)(ListCommitsToWorkspace.f_GetCombinedOut());
 					DMibExpect(ListCommitsToWorkspace.f_GetCombinedOut().f_Find("To   workspace"), >=, 0);
 					DMibExpect(ListCommitsToWorkspace.f_GetCombinedOut().f_Find("Unreconciled"), <, 0);
-					DMibExpect(RepoCommit.m_ExitCode, ==, 0u);
+					DMibExpect(RepoCommit.m_ExitCode, ==, 0u)(RepoCommit.f_GetCombinedOut());
 					DMibExpect(RepoCommit.f_GetCombinedOut().f_Find("Already up to date"), >=, 0);
 					DMibExpect(Opened.m_Files, ==, TCVector<CStr>{});
 					DMibExpect(Opened.m_nPending, ==, 0u);
@@ -210,7 +210,7 @@ namespace NMib::NTool
 				;
 
 				auto Result = co_await Checkout.f_Mib({"repo-commit"});
-				DMibExpect(Result.m_ExitCode, ==, 0u);
+				DMibExpect(Result.m_ExitCode, ==, 0u)(Result.f_GetCombinedOut());
 				auto Opened = co_await fOpened(0);
 				DMibAssert(Opened.m_Files.f_GetLen(), ==, 1u);
 				DMibExpect(Opened.m_Files[0].f_StartsWith(DepotPins + " edit "), ==, true);
@@ -222,7 +222,7 @@ namespace NMib::NTool
 				{
 					DMibTestPath("Rerun {}"_f << iRun);
 					auto Rerun = co_await Checkout.f_Mib({"repo-commit"});
-					DMibExpect(Rerun.m_ExitCode, ==, 0u);
+					DMibExpect(Rerun.m_ExitCode, ==, 0u)(Rerun.f_GetCombinedOut());
 					auto Again = co_await fOpened(0);
 					DMibExpect(Again.m_Files, ==, Opened.m_Files);
 					DMibExpect(Again.m_nPending, ==, 1u);
@@ -241,7 +241,7 @@ namespace NMib::NTool
 				{
 					DMibTestPath("Run {}"_f << iRun);
 					auto Result = co_await Checkout.f_Mib({"repo-commit"});
-					DMibExpect(Result.m_ExitCode, ==, 0u);
+					DMibExpect(Result.m_ExitCode, ==, 0u)(Result.f_GetCombinedOut());
 					DMibExpect(Result.f_GetCombinedOut().f_Find("Already up to date"), >=, 0);
 					auto After = co_await fOpened(0);
 					DMibExpect(After.m_Files, ==, Before.m_Files);
@@ -297,9 +297,9 @@ namespace NMib::NTool
 					auto ListCommits = co_await Checkout.f_Mib({"list-commits"});
 					auto RepoCommit = co_await Checkout.f_Mib({"repo-commit"});
 					co_await fg_SetPerforceTriggers(Connection, "Triggers:\n");
-					DMibExpect(ListCommits.m_ExitCode, !=, 0u);
+					DMibExpect(ListCommits.m_ExitCode, !=, 0u)(ListCommits.f_GetCombinedOut());
 					DMibExpect(ListCommits.f_GetCombinedOut().f_Find(CStr("Refused {}"_f << Command)), >=, 0);
-					DMibExpect(RepoCommit.m_ExitCode, !=, 0u);
+					DMibExpect(RepoCommit.m_ExitCode, !=, 0u)(RepoCommit.f_GetCombinedOut());
 					DMibExpect(RepoCommit.f_GetCombinedOut().f_Find(CStr("Refused {}"_f << Command)), >=, 0);
 				}
 			}
@@ -331,7 +331,7 @@ namespace NMib::NTool
 			{
 				DMibTestPath("UpToDateOtherwise");
 				auto Result = co_await Checkout.f_Mib({"repo-commit"});
-				DMibExpect(Result.m_ExitCode, !=, 0u);
+				DMibExpect(Result.m_ExitCode, !=, 0u)(Result.f_GetCombinedOut());
 				DMibExpect(Result.f_GetCombinedOut().f_Find("Repos.MRepo' is opened for delete in Perforce"), >=, 0);
 				auto Opened = co_await fOpened(OurChangelist);
 				DMibExpect(Opened.m_Files, ==, TCVector<CStr>{DepotPins + " delete ours"});
@@ -355,7 +355,7 @@ namespace NMib::NTool
 				;
 
 				auto Result = co_await Checkout.f_Mib({"repo-commit"});
-				DMibExpect(Result.m_ExitCode, !=, 0u);
+				DMibExpect(Result.m_ExitCode, !=, 0u)(Result.f_GetCombinedOut());
 				DMibExpect(Result.f_GetCombinedOut().f_Find("Repos.MRepo' is opened for delete in Perforce"), >=, 0);
 				auto Opened = co_await fOpened(OurChangelist);
 				DMibExpect(Opened.m_Files, ==, (TCVector<CStr>{"//Streams/Main/Foreign.txt edit ours", DepotPins + " delete ours"}));
@@ -381,7 +381,7 @@ namespace NMib::NTool
 
 				DMibExpectFalse(CFile::fs_FileExists(Repo.m_Path / "Repos.MRepo"));
 				auto Result = co_await Checkout.f_Mib({"list-commits"});
-				DMibExpect(Result.m_ExitCode, ==, 0u);
+				DMibExpect(Result.m_ExitCode, ==, 0u)(Result.f_GetCombinedOut());
 				DMibExpect(Result.f_GetCombinedOut().f_Find("Default changelist"), >=, 0);
 			}
 
