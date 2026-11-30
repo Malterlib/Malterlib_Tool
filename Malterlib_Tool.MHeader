@@ -38,6 +38,16 @@ Property
 		!!PlatformFamily "macOS"
 	}
 
+	// Match the time_t ABI of the libc++ MTool links against on 32-bit Linux.
+	Import.CMake_Variables =+ "CMake_NO_64BIT_TIME_T=ON"
+	{
+		&
+		{
+			PlatformFamily "Linux"
+			Architecture "x86"
+		}
+	}
+
 	Property
 	{
 		!!PlatformFamily "Windows"
