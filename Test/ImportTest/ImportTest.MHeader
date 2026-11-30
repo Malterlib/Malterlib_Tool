@@ -1,0 +1,4531 @@
+%Import "src/CMakeLists.txt"
+{
+	// Keep CMake's per-run cache in the generated build system directory to leave the fixture tree clean.
+	Import.CMake_CacheDirectory `@(Builtin.GeneratedBuildSystemDir)/ImportCache/@(ImportIdentityRelativeRootPath->Replace("/", "_"))-@(Platform)-@(Architecture)-@(Import.CMake_Config)`
+	// CMake's POST_BUILD for app142 operates on the linked executable before deployment.
+	Target.CMakePostBuildOnLinkedFile true
+	{
+		!!Target.BaseName "t_app142"
+	}
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	// Use the main entry point on Windows by selecting MultiByte.
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+}
+
+%Target "ImportTest_Native"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	// Use the main entry point on Windows by selecting MultiByte.
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native.c"
+	}
+	%Dependency "Lib_t_s"
+	%Dependency [
+		"Com_t_app1"
+		, "Com_t_app2"
+		, "Com_t_app3"
+		, "Com_t_app4"
+		, "Com_t_app5"
+		, "Com_t_app6"
+		, "Com_t_app7"
+		, "Com_t_app15"
+		, "Com_t_app18"
+		, "Com_t_app22"
+		, "Com_t_app23"
+		, "Com_t_app24"
+		, "Com_t_app26"
+		, "Com_t_app29"
+		, "Com_t_app30"
+		, "Com_t_app31"
+		, "Com_t_app32"
+		, "Com_t_app33"
+		, "Com_t_app35"
+		, "Com_t_app36"
+		, "Com_t_app37"
+		, "Com_t_app38"
+		, "Com_t_app39"
+		, "Com_t_app40"
+		, "Com_t_app41"
+		, "Com_t_app42"
+		, "Com_t_app43"
+		, "Com_t_app45"
+		, "Com_t_app46"
+		, "Com_t_app48"
+		, "Com_t_app49"
+		, "Com_t_app50"
+		, "Com_t_app51"
+		, "Com_t_app52"
+		, "Com_t_app53"
+		, "Com_t_app54"
+		, "Com_t_app55"
+		, "Com_t_app56"
+		, "Com_t_app73"
+		, "Com_t_app74"
+		, "Com_t_app75"
+		, "Com_t_app76"
+		, "Com_t_app77"
+		, "Com_t_app78"
+		, "Com_t_app79"
+		, "Com_t_app80"
+		, "Com_t_app81"
+		, "Com_t_app82"
+		, "Com_t_app83"
+		, "Com_t_app84"
+		, "Com_t_app86"
+		, "Com_t_app87"
+		, "Com_t_app88"
+		, "Com_t_app91"
+		, "Com_t_app92"
+		, "Com_t_app94"
+		, "Com_t_app94b"
+		, "Com_t_app95"
+		, "Com_t_app96"
+		, "Com_t_app97b"
+		, "Com_t_app99"
+		, "Tool_t_t101"
+		, "Com_t_app102"
+		, "Com_t_app104"
+		, "Lib_t_s106b"
+		, "Lib_t_second107"
+		, "Com_t_app108"
+		, "Com_t_app109"
+		, "Com_t_app111"
+		, "Com_t_app112"
+		, "Com_t_app113"
+		, "Com_t_app116"
+		, "Com_t_app117"
+		, "Com_t_app118"
+		, "Tool_t_ct119"
+		, "Com_t_app123"
+		, "Com_t_app124"
+		, "Com_t_app125"
+		, "Com_t_app128"
+		, "Com_t_app130"
+		, "Com_t_app132"
+		, "Com_t_app134"
+		, "Com_t_app136"
+		, "Com_t_app137"
+		, "Com_t_app140"
+		, "Com_t_app141"
+		, "Com_t_app142"
+		, "Com_t_app143"
+		, "Com_t_app144"
+		, "Com_t_app150"
+		, "Com_t_app150b"
+		, "Com_t_app151"
+		, "Com_t_tool153"
+		, "Com_t_app153"
+		, "Com_t_app155"
+		, "Com_t_app156"
+		, "Com_t_app162"
+		, "Com_t_app168"
+		, "Com_t_app169"
+		, "Com_t_app173"
+		, "Com_t_app174"
+		, "Com_t_tool175"
+		, "Com_t_app176"
+		, "Com_t_app182"
+		, "Com_t_app187"
+		, "Tool_t_t191"
+		, "Tool_t_t194"
+		, "Tool_t_t197"
+		, "Com_t_app198"
+		, "Tool_t_t199"
+		, "Tool_t_t200"
+		, "Lib_t_lib201"
+		, "Tool_t_t202"
+		, "Tool_t_t203"
+		, "Tool_t_t204"
+		, "Tool_t_t205"
+		, "Tool_t_t206"
+		, "Tool_t_t207"
+		, "Tool_t_t209"
+		, "Tool_t_tool89"
+		, "Tool_t_tool90"
+	]
+	{
+		Dependency.Link false
+	}
+	%Dependency [
+		"Dll_t_lib95"
+		, "Com_t_app126"
+		, "Com_t_app127"
+		, "Com_t_app179"
+		, "Lib_t_lib182"
+		, "Com_t_worker186"
+		, "Com_t_app17"
+		, "Com_t_app19"
+		, "Com_t_app20"
+		, "Com_t_app27"
+		, "Com_t_app28"
+		, "Com_t_app34"
+		, "Com_t_app44"
+		, "Com_t_app10"
+		, "Com_t_app25"
+	]
+	{
+		!PlatformFamily "Windows"
+		Dependency.Link false
+	}
+	%Dependency ["Com_t_app93", "Com_t_app93g", "Com_t_app135", "Com_t_app170"]
+	{
+		!!PlatformFamily "Windows"
+		Dependency.Link false
+	}
+	%Dependency "Com_t_app98"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Lib_t_lib182e"
+	{
+		!!PlatformFamily "Linux"
+		Dependency.Link false
+	}
+	%Dependency "Exe_t_app110"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Exe_t_app131"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Tool_t_t208"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency ["Exe_t_app145", "Exe_t_app146", "Exe_t_app148", "Exe_t_app149"]
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Com_t_app152"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Com_t_app153b"
+	{
+		!!PlatformFamily "macOS"
+		Dependency.Link false
+	}
+	%Dependency "Dll_t_lib167"
+	{
+		|
+		{
+			PlatformFamily "macOS"
+			PlatformFamily "Linux"
+		}
+		Dependency.Link false
+	}
+}
+
+%Target "ImportTest_Native24"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative24"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native24.c"
+	}
+	%Dependency "Lib_t_s24"
+}
+
+%Target "ImportTest_Native37"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative37"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native37.c"
+	}
+	%Dependency ["Lib_t_s37", "Lib_t_s38"]
+}
+
+%Target "ImportTest_Native39"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative39"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native39.c"
+	}
+	%Dependency "Lib_t_s39"
+}
+
+%Target "ImportTest_Native43"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative43"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native43.c"
+	}
+	%Dependency "Lib_t_s43"
+}
+
+%Target "ImportTest_Native50"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative50"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native50.c"
+	}
+	%Dependency "Lib_t_a50"
+}
+
+%Target "ImportTest_Native51"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative51"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native51.c"
+	}
+	%Dependency "Lib_t_s51"
+}
+
+%Target "ImportTest_Native54"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative54"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native54.c"
+	}
+	%Dependency "Lib_t_s54"
+}
+
+%Target "ImportTest_Native55"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative55"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native55.c"
+	}
+	%Dependency "Lib_t_a55"
+}
+
+%Target "ImportTest_Native56"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative56"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native56.c"
+	}
+	%Dependency "Lib_t_s56"
+}
+
+%Target "ImportTest_Native74"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative74"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native74.c"
+	}
+	%Dependency "Lib_t_s74"
+}
+
+// CompileAfterGenerated must ignore outputs of disabled custom rules.
+%Target "Lib_ImportTestLib85"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestLib85"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib85.c"
+		%File "native/Lib85.rule"
+		{
+			Compile
+			{
+				Type "Custom"
+				Disabled true
+				AllowNonExisting true
+				Custom_CommandLine "exit 1"
+				Custom_Outputs [
+					"native/Disabled85.h"->MakeAbsolute()
+				]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native85"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative85"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native85.c"
+	}
+	%Dependency "Lib_ImportTestLib85"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// The sleeps put the marker's timestamp strictly between compilation and linking.
+%Target "ImportTest_Native86"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative86"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E sleep 1 && MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink86.marker`->EscapeHost()) && MToolCMake -E sleep 1\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native86.c"
+	}
+}
+
+%Target "ImportTest_Native100"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative100"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native100.c"
+	}
+	// The executable links s100 through s100b. Generating s100b's source also requires a byproduct of s100.
+	%Dependency "Lib_t_s100b"
+}
+
+%Target "ImportTest_Native103"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative103"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		// The same target's custom rule produces this pre-link input.
+		PreLinkScriptInputs [`@(Target.IntermediateDirectory)gen103.txt`]
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink103.marker`->EscapeHost())\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native103.c"
+		%File "native/src103.txt.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E copy @("native/src103.txt.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)gen103.txt`->EscapeHost())`
+				Custom_Outputs [`@(Target.IntermediateDirectory)gen103.txt`]
+				Custom_Inputs ["native/src103.txt.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native105"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative105"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		// The pre-link script must run even without a trailing newline.
+		PreLinkScriptInputs ["native/input105.txt"->MakeAbsolute()]
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink105.marker`->EscapeHost())`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native105.c"
+	}
+}
+
+%Target "Lib_ImportTestLib114"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib114"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib114.c"
+		%File "native/lib114.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E copy @("native/lib114.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)lib114.h`->EscapeHost())`
+				Custom_Outputs [`@(Target.IntermediateDirectory)lib114.h`]
+				Custom_Inputs ["native/lib114.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+	// The runtime helper copies the executable that links this library. Ordering the library after the helper would create a cycle.
+	%Dependency "Com_ImportTestHelper114"
+	{
+		Dependency.Stage "Runtime"
+		Dependency.Link false
+	}
+}
+
+%Target "Com_ImportTestHelper114"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestHelper114"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Helper114.c"
+		%File "native/helper114.txt.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E copy @(`@(MalterlibCompiledFilesWarkspaceBase)/Out/Com_ImportTestNative114/@(Platform)/@(Architecture)/@(FullConfiguration)/ImportTestNative114D`->EscapeHost()) @(`@(Target.IntermediateDirectory)helper114.copy`->EscapeHost())`
+				Custom_Outputs [`@(Target.IntermediateDirectory)helper114.copy`]
+				Custom_Inputs [`@(MalterlibCompiledFilesWarkspaceBase)/Out/Com_ImportTestNative114/@(Platform)/@(Architecture)/@(FullConfiguration)/ImportTestNative114D`]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native114"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestNative114"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native114.c"
+	}
+	// Native114 includes the header produced by this library's custom rule.
+	%Dependency "Lib_ImportTestLib114"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// CompileAfterGenerated must wait for headers from pre-build scripts as well as custom rules.
+%Target "Lib_ImportTestLib115"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib115"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		PreBuildScript =+ `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/lib115.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared115/lib115.h`->EscapeHost())\r\n`
+		PreBuildScriptOutputs =+ [`@(MalterlibCompiledFilesWarkspaceBase)/Shared115/lib115.h`]
+		PreBuildScriptInputs =+ ["native/lib115.h.in"->MakeAbsolute()]
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib115.c"
+	}
+}
+
+%Target "ImportTest_Native115"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestNative115"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	Compile.SearchPath =+ [`@(MalterlibCompiledFilesWarkspaceBase)/Shared115`]
+	{
+		!!Compile.Type "C"
+	}
+	%Group "Source"
+	{
+		%File "native/Native115.c"
+	}
+	%Dependency "Lib_ImportTestLib115"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// A stage None dependency without an explicit link does not put the library on the link line.
+%Target "ImportTest_Native160"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestNative160"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+	%Dependency "Lib_t_lib151inner"
+	{
+		Dependency.Stage "None"
+	}
+}
+
+// The fake libtool fails if called. Archiving with a pre-link script must bypass it.
+%Target "Lib_ImportTestLib129"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib129"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		ToolPath =+ ["native/fakebin129"->MakeAbsolute()]
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink129.marker`->EscapeHost())\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib129.c"
+	}
+}
+
+// The pre-link script reads the library path through its stage None dependency, also inherited through Lib_t_lib151outer.
+%Target "ImportTest_Native171"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative171"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E copy @((&MalterlibOriginalModuleDestination->GetProperty(&Dependency.TargetPropertyPath->GetProperty("Dependency:Lib_t_lib151inner")))->EscapeHost()) @(`@(Target.IntermediateDirectory)Copy171.bin`->EscapeHost())\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+	%Dependency "Lib_t_lib151inner"
+	{
+		Dependency.Stage "None"
+	}
+	%Dependency "Lib_t_lib151outer"
+}
+
+// An exit in the pre-link script must leave the linker free to run.
+%Target "ImportTest_Native172"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative172"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink172.marker`->EscapeHost())\r\nexit 0\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+}
+
+// Explicit Link on a stage None dependency still orders and links the library in every generator.
+%Target "ImportTest_Native177"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative177"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native177.c"
+	}
+	%Dependency "Lib_t_lib151inner"
+	{
+		Dependency.Stage "None"
+		Dependency.Link true
+	}
+}
+
+// A stage None dependency that does not link the library must ignore its injected source.
+%Group "!Automatic/!ImportTest180"
+{
+	%File "native/Inject180.c"
+}
+
+%Group "{ImportTest}/{Lib180}/{TargetInjection}"
+{
+	Target.ExtraGroups =+ "!Automatic/!ImportTest180"
+}
+
+%Target "Lib_ImportTestLib180"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib180"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		DependencyInjectionGroups =+ "{ImportTest}/{Lib180}/{TargetInjection}"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib180.c"
+	}
+}
+
+%Target "ImportTest_Native180"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative180"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+	%Dependency "Lib_ImportTestLib180"
+	{
+		Dependency.Stage "None"
+	}
+}
+
+// Xcode splits C and C++ into separate targets. Both need the generated header, and the script needs the original target settings.
+%Target "ImportTest_Native181"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative181"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreBuildScript =+ `MToolCMake -E copy @("native/gen181.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)Gen181/gen181.h`->EscapeHost())\r\n`
+		PreBuildScript =+ `echo "$PRODUCT_NAME|$TARGET_TEMP_DIR" > @(`@(Target.IntermediateDirectory)Env181.txt`->EscapeHost())\r\n`
+		{
+			!!PlatformType "Unix"
+		}
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(Target.IntermediateDirectory)Gen181`]
+		{
+			|
+			{
+				Compile.Type "C++"
+				Compile.Type "C"
+			}
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native181.cpp"
+		%File "native/Native181c.c"
+	}
+}
+
+// The dependency names collide with the names Xcode uses for the generated pre-build and C targets.
+
+%Target "Com_ImportTestNative183PreBuild"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		Name "Com_ImportTestNative183PreBuild"
+		BaseName "ImportTestLib183PreBuild"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib183PreBuild.c"
+	}
+}
+
+%Target "Com_ImportTestNative183C"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		Name "Com_ImportTestNative183C"
+		BaseName "ImportTestLib183C"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib183C.c"
+	}
+}
+
+%Target "ImportTest_Native183"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative183"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreBuildScript =+ `MToolCMake -E copy @("native/gen183.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)Gen183/gen183.h`->EscapeHost())\r\n`
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(Target.IntermediateDirectory)Gen183`]
+		{
+			|
+			{
+				Compile.Type "C++"
+				Compile.Type "C"
+			}
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native183.cpp"
+		%File "native/Native183c.c"
+	}
+	%Dependency "Com_ImportTestNative183PreBuild"
+	%Dependency "Com_ImportTestNative183C"
+}
+
+// The dependency is unordered in Debug and linked in Release. Visual Studio project references cannot vary by configuration.
+%Target "ImportTest_Native184"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative184"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+	%Dependency "Lib_ImportTestLib180"
+	{
+		Dependency.Stage "None"
+		{
+			!!Configuration "Debug"
+		}
+	}
+}
+
+// The mixed C and C++ target tests Xcode's quoting of the + in names derived from the target name.
+%Target "ImportTest_Native185"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative185+P"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreBuildScript =+ `MToolCMake -E copy @("native/gen185.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)Gen185/gen185.h`->EscapeHost())\r\n`
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(Target.IntermediateDirectory)Gen185`]
+		{
+			|
+			{
+				Compile.Type "C++"
+				Compile.Type "C"
+			}
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native185.cpp"
+		%File "native/Native185c.c"
+	}
+}
+
+// The inherited dependency has stage None for the static library. The executable evaluates it again and links it.
+%Target "Lib_ImportTestLib188"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib188"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib188.c"
+	}
+	%Dependency "Lib_ImportTestLib188b"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "None"
+		{
+			!!Target.Type "StaticLibrary"
+		}
+	}
+}
+
+%Target "Lib_ImportTestLib188b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib188b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib188b.c"
+	}
+}
+
+%Target "ImportTest_Native188"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative188"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native188.c"
+	}
+	%Dependency "Lib_ImportTestLib188"
+}
+
+// With stage None, explicit Link and CompileAfterGenerated both apply. The executable links the library and waits for its header.
+%Target "Lib_ImportTestLib189"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib189"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib189.c"
+		%File "native/gen189.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen189.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared189/gen189.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared189/gen189.h`]
+				Custom_Inputs ["native/gen189.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native189"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative189"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared189`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native189.c"
+	}
+	%Dependency "Lib_ImportTestLib189"
+	{
+		Dependency.Stage "None"
+		Dependency.Link true
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// The exported Tool property must not overwrite the Xcode link script's linker variable.
+%Target "ImportTest_Native190"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+		Tool: string = "/usr/bin/false"
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative190"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		ExportScriptEnvironment =+ ["Tool"]
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink190.marker`->EscapeHost())\r\nexit 0\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+}
+
+// CompileAfterGenerated must wait for Lib192c's header through Lib192, which links Lib192c at stage None.
+%Target "Lib_ImportTestLib192c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib192c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib192c.c"
+		%File "native/gen192.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen192.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared192/gen192.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared192/gen192.h`]
+				Custom_Inputs ["native/gen192.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "Lib_ImportTestLib192"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib192"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib192.c"
+	}
+	%Dependency "Lib_ImportTestLib192c"
+	{
+		Dependency.Stage "None"
+		Dependency.Link true
+	}
+}
+
+%Target "ImportTest_Native192"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative192"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared192`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native192.c"
+	}
+	%Dependency "Lib_ImportTestLib192"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// A Compile dependency in a group must still order header generation when the target also declares stage None.
+%Target "Lib_ImportTestLib193"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib193"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib193.c"
+		%File "native/gen193.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen193.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared193/gen193.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared193/gen193.h`]
+				Custom_Inputs ["native/gen193.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native193"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative193"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared193`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native193.c"
+		%Dependency "Lib_ImportTestLib193"
+		{
+			Dependency.Stage "Compile"
+		}
+	}
+	%Dependency "Lib_ImportTestLib193"
+	{
+		Dependency.Stage "None"
+	}
+}
+
+// Xcode's pre-link script must preserve the literal $ in the input filename.
+%Target "ImportTest_Native194"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative194"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PreLink194.marker`->EscapeHost())\r\nexit 0\r\n`
+		PreLinkScriptInputs =+ ["native/schema$v194.json"->MakeAbsolute()]
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+	}
+}
+
+// Repeated declarations of a library must retain the strongest build ordering regardless of declaration order.
+%Target "Lib_ImportTestLib195"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib195"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib195.c"
+		%File "native/gen195.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen195.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared195/gen195.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195/gen195.h`]
+				Custom_Inputs ["native/gen195.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native195a"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195a"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195.c"
+		%Dependency "Lib_ImportTestLib195"
+		{
+			Dependency.Stage "Link"
+		}
+	}
+	%Dependency "Lib_ImportTestLib195"
+	{
+		Dependency.Stage "Compile"
+	}
+}
+
+%Target "ImportTest_Native195b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195.c"
+		%Dependency "Lib_ImportTestLib195"
+		{
+			Dependency.Stage "Compile"
+		}
+	}
+	%Dependency "Lib_ImportTestLib195"
+	{
+		Dependency.Stage "Link"
+	}
+}
+
+%Target "ImportTest_Native195c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195c"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195.c"
+		%Dependency "Lib_ImportTestLib195"
+		{
+			Dependency.CompileAfterGenerated true
+		}
+	}
+	%Dependency "Lib_ImportTestLib195"
+}
+
+%Target "ImportTest_Native195d"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195d"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195.c"
+		%Dependency "Lib_ImportTestLib195"
+	}
+	%Dependency "Lib_ImportTestLib195"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "ImportTest_Native195e"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195e"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195Link.c"
+		%Dependency "Lib_ImportTestLib195"
+		{
+			Dependency.Stage "None"
+		}
+	}
+	%Dependency "Lib_ImportTestLib195"
+}
+
+%Target "ImportTest_Native195f"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative195f"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared195`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native195Link.c"
+		%Dependency "Lib_ImportTestLib195"
+	}
+	%Dependency "Lib_ImportTestLib195"
+	{
+		Dependency.Stage "None"
+	}
+}
+
+// A local declaration with Link false or stage Runtime must retain the linking and compile ordering required by the inherited dependency.
+
+%Target "Lib_ImportTestLib196c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib196c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib196c.c"
+		%File "native/gen196.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen196.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared196/gen196.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared196/gen196.h`]
+				Custom_Inputs ["native/gen196.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "Lib_ImportTestLib196b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib196b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib196b.c"
+	}
+	%Dependency "Lib_ImportTestLib196c"
+	{
+		Dependency.Indirect true
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "Lib_ImportTestLib196b2"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib196b2"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib196b2.c"
+	}
+	%Dependency "Lib_ImportTestLib196c"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "Compile"
+	}
+}
+
+%Target "ImportTest_Native196a"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative196a"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared196`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native196a.c"
+	}
+	%Dependency "Lib_ImportTestLib196c"
+	{
+		Dependency.Link false
+	}
+	%Dependency "Lib_ImportTestLib196b"
+}
+
+%Target "ImportTest_Native196b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative196b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared196`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native196b.c"
+	}
+	%Dependency "Lib_ImportTestLib196c"
+	{
+		Dependency.Stage "Runtime"
+	}
+	%Dependency "Lib_ImportTestLib196b2"
+}
+
+// Compile and Link declarations merge to Compile, so the pre-build script can read the built library.
+
+%Target "Lib_ImportTestLib197"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib197"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib197.c"
+	}
+}
+
+%Target "ImportTest_Native197"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative197"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreBuildScript =+ `exit 0\r\n`
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native160.c"
+		%Dependency "Lib_ImportTestLib197"
+		{
+			Dependency.Stage "Compile"
+		}
+	}
+	%Dependency "Lib_ImportTestLib197"
+	{
+		Dependency.Stage "Link"
+	}
+}
+
+// Ninja must link the object generated by the pre-link script through FirstObjects.
+
+%Target "ImportTest_Native198"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+		// Use the same platform-specific objects as src/CMakeLists.txt.
+		ImportTestPrebuiltObjects: string = `@("src/prebuilt"->MakeAbsolute())/@(PlatformFamily)-@(Architecture)`
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative198"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E copy @(`@(ImportTestPrebuiltObjects)/pre73.o`->EscapeHost()) @(`@(Target.IntermediateDirectory)PreLink198.o`->EscapeHost())\r\nexit 0\r\n`
+		PreLinkScriptOutputs =+ [`@(Target.IntermediateDirectory)PreLink198.o`]
+		PreLinkScriptInputs =+ [`@(ImportTestPrebuiltObjects)/pre73.o`]
+		FirstObjects =+ [`@(Target.IntermediateDirectory)PreLink198.o`]
+		{
+			!!GeneratorFamily "Ninja"
+		}
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native198.c"
+	}
+}
+
+// Dependency.ObjectLibrary must be available when the generator evaluates Dependency.Link.
+%Target "Lib_ImportTestLib200"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib200"
+		Type "StaticLibrary"
+		ObjectLibrary true
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib200.c"
+	}
+}
+
+%Target "ImportTest_Native200"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative200"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native200.c"
+	}
+	%Dependency "Lib_ImportTestLib200"
+	{
+		Dependency.Link Dependency.ObjectLibrary
+	}
+}
+
+// An indirect stage None dependency still exposes the library's properties through Dependency.TargetPropertyPath.
+%Target "Lib_ImportTestLib201"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib201"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib201.c"
+	}
+}
+
+%Target "ImportTest_Native201"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative201"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	Compile.PreprocessorDefines += [`LIB201="@(&Target.BaseName->GetProperty(&Dependency.TargetPropertyPath->GetProperty("Dependency:Lib_ImportTestLib201")))"`]
+	{
+		!!Compile.Type "C"
+	}
+	%Group "Source"
+	{
+		%File "native/Native201.c"
+	}
+	%Dependency "Lib_ImportTestLib201"
+	{
+		Dependency.Stage "None"
+		Dependency.Indirect true
+	}
+}
+
+// Stage None must still expose the target metadata used to decide whether to link an object library.
+// This case uses Dependency.ObjectLibrary. Case 203 reads the property through Dependency.TargetPropertyPath.
+
+%Target "Lib_ImportTestLib202"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib202"
+		Type "StaticLibrary"
+		ObjectLibrary true
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib202.c"
+	}
+}
+
+%Target "ImportTest_Native202"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative202"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native202.c"
+	}
+	%Dependency "Lib_ImportTestLib202"
+	{
+		Dependency.Stage "None"
+		Dependency.Link Dependency.ObjectLibrary
+	}
+}
+
+// An explicit link at stage None must run the library's post-build script even when only the executable is requested.
+
+%Target "Lib_ImportTestLib206"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib206"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		PostBuildScript =+ `MToolCMake -E touch @(`@(Target.IntermediateDirectory)PostBuild206.marker`->EscapeHost())\r\n`
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib206.c"
+	}
+}
+
+%Target "ImportTest_Native206"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative206"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native206.c"
+	}
+	%Dependency "Lib_ImportTestLib206"
+	{
+		Dependency.Stage "None"
+		Dependency.Link true
+	}
+}
+
+// Stage None with Link true merges as Link with the unlinked Runtime declaration.
+// The executable's pre-link script reads the library's post-build output, so the link must wait for the full dependency.
+
+%Target "Lib_ImportTestLib207"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib207"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		PostBuildScript =+ `MToolCMake -E sleep 2 && MToolCMake -E make_directory @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared207`->EscapeHost()) && MToolCMake -E touch @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared207/PostBuild207.marker`->EscapeHost())\r\n`
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib207.c"
+	}
+}
+
+%Target "ImportTest_Native207"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative207"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+		PreLinkScript `MToolCMake -E cat @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared207/PostBuild207.marker`->EscapeHost())\r\n`
+		HasPreLinkScript true
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native207.c"
+	}
+	%Group "Linked"
+	{
+		%Dependency "Lib_ImportTestLib207"
+		{
+			Dependency.Stage "None"
+			Dependency.Link true
+		}
+	}
+	%Group "Runtime"
+	{
+		%Dependency "Lib_ImportTestLib207"
+		{
+			Dependency.Stage "Runtime"
+			Dependency.Link false
+		}
+	}
+}
+
+// Merging a linked stage None dependency with an unlinked Runtime declaration must preserve linking and the generated-header ordering.
+
+%Target "Lib_ImportTestLib208"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib208"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib208.c"
+		%File "native/gen208.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen208.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared208/gen208.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared208/gen208.h`]
+				Custom_Inputs ["native/gen208.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native208"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative208"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared208`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native208.c"
+	}
+	%Group "Linked"
+	{
+		%Dependency "Lib_ImportTestLib208"
+		{
+			Dependency.Stage "None"
+			Dependency.Link true
+			Dependency.CompileAfterGenerated true
+		}
+	}
+	%Group "Runtime"
+	{
+		%Dependency "Lib_ImportTestLib208"
+		{
+			Dependency.Stage "Runtime"
+			Dependency.Link false
+		}
+	}
+}
+
+// CompileAfterGenerated must wait for the library's header even for an unlinked stage None dependency.
+
+%Target "Lib_ImportTestLib209"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib209"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib209.c"
+		%File "native/gen209.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen209.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared209/gen209.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared209/gen209.h`]
+				Custom_Inputs ["native/gen209.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native209"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative209"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared209`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native209.c"
+	}
+	%Dependency "Lib_ImportTestLib209"
+	{
+		Dependency.Stage "None"
+		Dependency.Link false
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// CompileAfterGenerated must wait for the library's header even for an unlinked Runtime dependency.
+
+%Target "Lib_ImportTestLib210"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib210"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib210.c"
+		%File "native/gen210.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen210.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared210/gen210.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared210/gen210.h`]
+				Custom_Inputs ["native/gen210.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native210"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative210"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared210`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native210.c"
+	}
+	%Dependency "Lib_ImportTestLib210"
+	{
+		Dependency.Stage "Runtime"
+		Dependency.Link false
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// Lib211b's header includes Lib211c's generated header. CompileAfterGenerated must carry that ordering through the unlinked Runtime dependency.
+
+%Target "Lib_ImportTestLib211c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib211c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib211c.c"
+		%File "native/gen211.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen211.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared211/gen211.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared211/gen211.h`]
+				Custom_Inputs ["native/gen211.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "Lib_ImportTestLib211b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib211b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared211`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Lib211b.c"
+	}
+	%Dependency "Lib_ImportTestLib211c"
+	{
+		Dependency.Stage "Runtime"
+		Dependency.Link false
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "ImportTest_Native211"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative211"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared211`, "native"->MakeAbsolute()]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native211.c"
+	}
+	%Dependency "Lib_ImportTestLib211b"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// An unlinked stage None dependency can order compilation with CompileAfterGenerated while omitting its injected source and inherited library.
+
+%Group "!Automatic/!ImportTest212"
+{
+	%File "native/Inject212.c"
+}
+
+%Group "{ImportTest}/{Lib212}/{TargetInjection}"
+{
+	Target.ExtraGroups =+ "!Automatic/!ImportTest212"
+}
+
+%Target "Lib_ImportTestLib212p"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib212p"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib212p.c"
+	}
+}
+
+%Target "Lib_ImportTestLib212"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib212"
+		Type "StaticLibrary"
+		Group "ImportTest"
+		DependencyInjectionGroups =+ "{ImportTest}/{Lib212}/{TargetInjection}"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib212.c"
+	}
+	%Dependency "Lib_ImportTestLib212p"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "ImportTest_Native212"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative212"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native212.c"
+	}
+	%Dependency "Lib_ImportTestLib212"
+	{
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// The inherited link to Lib213b must activate its dependency on Lib213d even though the executable declares Lib213b at stage None.
+// That inherited dependency on Lib213d merges with Lib213c's own declaration.
+
+%Target "Lib_ImportTestLib213d"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib213d"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib213d.c"
+	}
+}
+
+%Target "Lib_ImportTestLib213b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib213b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib213b.c"
+	}
+	%Dependency "Lib_ImportTestLib213d"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "Lib_ImportTestLib213c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib213c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib213c.c"
+	}
+	%Dependency "Lib_ImportTestLib213b"
+	{
+		Dependency.Indirect true
+	}
+	// Lib213c uses this declaration itself. The Lib213d dependency inherited through Lib213b merges into it.
+	%Dependency "Lib_ImportTestLib213d"
+}
+
+%Target "ImportTest_Native213"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative213"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native213.c"
+	}
+	%Dependency "Lib_ImportTestLib213b"
+	{
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+	%Dependency "Lib_ImportTestLib213c"
+}
+
+// CompileAfterGenerated must wait for headers from named custom compile types such as Qt forms.
+
+%Target "Lib_ImportTestLib214"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib214"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib214.c"
+		%File "native/Form214.ui"
+	}
+}
+
+%Target "ImportTest_Native214"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative214"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native214.c"
+	}
+	%Dependency "Lib_ImportTestLib214"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// The inherited direct dependency must make the executable link Lib215b despite its local indirect stage None declaration.
+
+%Target "Lib_ImportTestLib215b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib215b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib215b.c"
+	}
+}
+
+%Target "Lib_ImportTestLib215c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib215c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib215c.c"
+	}
+	%Dependency "Lib_ImportTestLib215b"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "ImportTest_Native215"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative215"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native215.c"
+	}
+	%Dependency "Lib_ImportTestLib215b"
+	{
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+		Dependency.Indirect true
+	}
+	%Dependency "Lib_ImportTestLib215c"
+}
+
+// Consumers with CompileAfterGenerated must wait for the generated file system files even though the library's own compiles do not.
+
+%Target "Lib_ImportTestLib216"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib216"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib216.c"
+		%File "native/Data216.txt"
+		{
+			Compile.Type "MalterlibFS"
+		}
+	}
+}
+
+%Target "ImportTest_Native216"
+{
+	!PlatformFamily "Windows"
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative216"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native216.c"
+	}
+	%Dependency "Lib_ImportTestLib216"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// When Lib217b becomes direct, the libraries it passes on become direct too, even if the executable already declares them indirect.
+// Lib217x only waits for Lib217b's generated files and does not pass on Lib217b's dependencies itself.
+// Case 217 upgrades Lib217b after traversal, 217b while traversal is pending, and 217c through a second local declaration.
+
+%Target "Lib_ImportTestLib217c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib217c"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib217c.c"
+	}
+}
+
+%Target "Lib_ImportTestLib217e"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib217e"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib217e.c"
+	}
+}
+
+%Target "Lib_ImportTestLib217b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib217b"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib217b.c"
+	}
+	%Dependency "Lib_ImportTestLib217c"
+	{
+		Dependency.Indirect true
+	}
+	%Dependency "Lib_ImportTestLib217e"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "Lib_ImportTestLib217x"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib217x"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib217x.c"
+	}
+	%Dependency "Lib_ImportTestLib217b"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "ImportTest_Native217"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative217"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native217.c"
+	}
+	%Dependency "Lib_ImportTestLib217b"
+	{
+		Dependency.Indirect true
+	}
+	%Dependency "Lib_ImportTestLib217e"
+	{
+		Dependency.Indirect true
+	}
+	%Dependency "Lib_ImportTestLib217x"
+}
+
+%Target "ImportTest_Native217b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative217b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native217.c"
+	}
+	%Dependency "Lib_ImportTestLib217x"
+	%Dependency "Lib_ImportTestLib217b"
+	{
+		Dependency.Indirect true
+	}
+	%Dependency "Lib_ImportTestLib217e"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "ImportTest_Native217c"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative217c"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native217.c"
+	}
+	%Group "Indirect"
+	{
+		%Dependency "Lib_ImportTestLib217b"
+		{
+			Dependency.Indirect true
+		}
+	}
+	%Dependency "Lib_ImportTestLib217b"
+	{
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+	%Dependency "Lib_ImportTestLib217e"
+	{
+		Dependency.Indirect true
+	}
+}
+
+// Merge the library's own dependency declaration with the workspace declaration before linking the inherited library.
+// Both declarations order the build in 218. In 218b the workspace declaration replaces stage None.
+
+%Target "Lib_ImportTestLib218y"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib218y"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib218y.c"
+	}
+}
+
+%Target "Lib_ImportTestLib218x"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib218x"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib218x.c"
+	}
+	%Dependency "Lib_ImportTestLib218y"
+	{
+		Dependency.Indirect true
+	}
+}
+
+%Target "ImportTest_Native218"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative218"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native218.c"
+	}
+	%Dependency "Lib_ImportTestLib218x"
+}
+
+%Target "Lib_ImportTestLib218z"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib218z"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib218z.c"
+	}
+}
+
+%Target "Lib_ImportTestLib218w"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib218w"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib218w.c"
+	}
+	%Dependency "Lib_ImportTestLib218z"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "None"
+	}
+}
+
+%Target "ImportTest_Native218b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative218b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native218b.c"
+	}
+	%Dependency "Lib_ImportTestLib218w"
+}
+
+// Neither the library nor its consumer should wait for outputs with no Ninja rule.
+// The fixture uses both a build-disabled Custom file and an enabled file of type None.
+
+%Target "Lib_ImportTestLib219"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib219"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib219.c"
+		%File "native/gen219.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E copy @("native/gen219.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)gen219.h`->EscapeHost())`
+				Custom_Outputs [`@(Target.IntermediateDirectory)gen219.h`]
+				Custom_Inputs ["native/gen219.h.in"->MakeAbsolute()]
+				BuildDisabled true
+				{
+					!!GeneratorFamily "Ninja"
+				}
+			}
+		}
+		%File "native/gen219n.h.in"
+		{
+			Compile
+			{
+				Type "None"
+				Disabled false
+				Custom_CommandLine `MToolCMake -E copy @("native/gen219n.h.in"->MakeAbsolute()->EscapeHost()) @(`@(Target.IntermediateDirectory)gen219n.h`->EscapeHost())`
+				Custom_Outputs [`@(Target.IntermediateDirectory)gen219n.h`]
+				Custom_Inputs ["native/gen219n.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native219"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative219"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native219.c"
+	}
+	%Dependency "Lib_ImportTestLib219"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// CompileAfterGenerated can wait for the tool's generated header without building the tool otherwise.
+
+%Target "Tool_ImportTestTool220"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestTool220"
+		Type "Tool"
+		Group "ImportTest"
+		CommandLine_Build `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen220.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared220/gen220.h`->EscapeHost())`
+		CommandLine_Inputs ["native/gen220.h.in"->MakeAbsolute()]
+		CommandLine_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared220/gen220.h`]
+		CommandLine_AlwaysDirty false
+	}
+}
+
+%Target "ImportTest_Native220"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative220"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared220`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native220.c"
+	}
+	%Dependency "Tool_ImportTestTool220"
+	{
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// Only Ninja on macOS generates this DriverKit interface. It uses the library's C++ settings for the header and implementation.
+// The executable waits for interface generation without requiring the library build.
+
+%Target "Lib_ImportTestDriver220"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestDriver220"
+		Type "StaticLibrary"
+		DriverType "DriverKit"
+		DriverkitDeploymentTarget "23.0"
+		SDKRoot "DriverKit"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Driver220.iig"
+	}
+}
+
+%Target "ImportTest_Native220b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative220b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native220b.c"
+	}
+	%Dependency "Lib_ImportTestDriver220"
+	{
+		&
+		{
+			GeneratorFamily "Ninja"
+			PlatformFamily "macOS"
+		}
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+// The target and workspace declare the same dependency in groups with matching names but different settings.
+// Evaluate each in its own group so the workspace's stage None does not suppress the target's link.
+
+%Target "Lib_ImportTestLib221y"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib221y"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib221y.c"
+	}
+}
+
+%Target "Lib_ImportTestLib221x"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib221x"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib221x.c"
+	}
+	%Group "Dependencies"
+	{
+		%Group "Linked"
+		{
+			%Dependency "Lib_ImportTestLib221y"
+			{
+				Dependency.Indirect true
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native221"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative221"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native221.c"
+	}
+	%Dependency "Lib_ImportTestLib221x"
+}
+
+// Preserve ordering evaluated while a declaration is indirect, even when the merged dependency becomes direct.
+// In 222 the local stage None declaration requests a link when evaluated as indirect and merges with inherited CompileAfterGenerated.
+// In 222b the local stage None declaration sets CompileAfterGenerated only while indirect and merges with a local direct one.
+
+%Target "Lib_ImportTestLib222"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib222"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib222.c"
+		%File "native/gen222.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen222.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared222/gen222.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared222/gen222.h`]
+				Custom_Inputs ["native/gen222.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "Lib_ImportTestLib222x"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib222x"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib222x.c"
+	}
+	%Dependency "Lib_ImportTestLib222"
+	{
+		Dependency.Indirect true
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "ImportTest_Native222"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative222"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared222`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native222.c"
+	}
+	%Dependency "Lib_ImportTestLib222"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "None"
+		Dependency.Link Dependency.IndirectEvaluated
+	}
+	%Dependency "Lib_ImportTestLib222x"
+}
+
+%Target "ImportTest_Native222b"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative222b"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared222`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native222.c"
+	}
+	%Group "Direct"
+	{
+		%Dependency "Lib_ImportTestLib222"
+	}
+	%Dependency "Lib_ImportTestLib222"
+	{
+		Dependency.Indirect true
+		Dependency.Stage "None"
+		Dependency.CompileAfterGenerated Dependency.IndirectEvaluated
+	}
+}
+
+// CompileAfterGenerated must wait for the custom rule's header. The ordinary source inherits Custom_Outputs from its group but never writes them.
+
+%Target "Lib_ImportTestLib224"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib224"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		Compile.Custom_Outputs [`@(Target.IntermediateDirectory)group224.h`]
+		{
+			!!GeneratorFamily "Ninja"
+		}
+		%File "native/Lib224.c"
+		%File "native/gen224.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen224.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared224/gen224.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared224/gen224.h`]
+				Custom_Inputs ["native/gen224.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native224"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative224"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared224`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native224.c"
+	}
+	%Dependency "Lib_ImportTestLib224"
+	{
+		Dependency.CompileAfterGenerated true
+	}
+}
+
+%Target "Lib_ImportTestLib203"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib203"
+		Type "StaticLibrary"
+		ObjectLibrary true
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib203.c"
+	}
+}
+
+%Target "ImportTest_Native203"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative203"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Native203.c"
+	}
+	%Dependency "Lib_ImportTestLib203"
+	{
+		Dependency.Stage "None"
+		Dependency.Link &Target.ObjectLibrary->GetProperty(Dependency.TargetPropertyPath)
+	}
+}
+
+// A later unordered indirect declaration must preserve the compile ordering from the first group's CompileAfterGenerated.
+%Target "Lib_ImportTestLib204"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib204"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib204.c"
+		%File "native/gen204.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen204.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared204/gen204.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared204/gen204.h`]
+				Custom_Inputs ["native/gen204.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native204"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative204"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared204`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native204.c"
+	}
+	%Group "Direct"
+	{
+		%Dependency "Lib_ImportTestLib204"
+		{
+			Dependency.CompileAfterGenerated true
+		}
+	}
+	%Group "Indirect"
+	{
+		%Dependency "Lib_ImportTestLib204"
+		{
+			Dependency.Indirect true
+		}
+	}
+}
+
+// A later unordered indirect declaration must preserve the first group's ordered indirect dependency and CompileAfterGenerated.
+%Target "Lib_ImportTestLib205"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target
+	{
+		BaseName "ImportTestLib205"
+		Type "StaticLibrary"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+	}
+	%Group "Source"
+	{
+		%File "native/Lib205.c"
+		%File "native/gen205.h.in"
+		{
+			Compile
+			{
+				Type "Custom"
+				Custom_CommandLine `MToolCMake -E sleep 2 && MToolCMake -E copy @("native/gen205.h.in"->MakeAbsolute()->EscapeHost()) @(`@(MalterlibCompiledFilesWarkspaceBase)/Shared205/gen205.h`->EscapeHost())`
+				Custom_Outputs [`@(MalterlibCompiledFilesWarkspaceBase)/Shared205/gen205.h`]
+				Custom_Inputs ["native/gen205.h.in"->MakeAbsolute()]
+			}
+		}
+	}
+}
+
+%Target "ImportTest_Native205"
+{
+	Property
+	{
+		MalterlibDisableMalterlib true
+		MalterlibEnableBreakpad false
+	}
+	Target.CharacterSet "MultiByte"
+	{
+		!!PlatformFamily "Windows"
+	}
+	Target
+	{
+		BaseName "ImportTestNative205"
+		Type "ConsoleExecutable"
+		Group "ImportTest"
+	}
+	Compile
+	{
+		PrefixHeader undefined
+		SearchPath += [`@(MalterlibCompiledFilesWarkspaceBase)/Shared205`]
+		{
+			!!Compile.Type "C"
+		}
+	}
+	%Group "Source"
+	{
+		%File "native/Native205.c"
+	}
+	%Group "Ordered"
+	{
+		%Dependency "Lib_ImportTestLib205"
+		{
+			Dependency.Indirect true
+			Dependency.IndirectOrdered true
+			Dependency.CompileAfterGenerated true
+		}
+	}
+	%Group "Unordered"
+	{
+		%Dependency "Lib_ImportTestLib205"
+		{
+			Dependency.Indirect true
+		}
+	}
+}
+
+%Workspace "ImportTest"
+{
+	%Target "ImportTest_Native224"
+	// This workspace group shares a name with the library's group but gives the dependency stage None.
+	%Target "Lib_ImportTestLib221x"
+	{
+		%Group "Dependencies"
+		{
+			Dependency.Stage "None"
+			%Group "Properties"
+			{
+				%Dependency "Lib_ImportTestLib221y"
+				{
+					Dependency.Indirect true
+				}
+			}
+		}
+	}
+	%Target "ImportTest_Native222b"
+	%Target "ImportTest_Native222"
+	%Target "ImportTest_Native221"
+	%Target "ImportTest_Native220b"
+	%Target "ImportTest_Native220"
+	%Target "ImportTest_Native219"
+	// The workspace adds a second declaration of each inherited dependency.
+	%Target "Lib_ImportTestLib218x"
+	{
+		%Dependency "Lib_ImportTestLib218y"
+		{
+			Dependency.Indirect true
+		}
+	}
+	%Target "Lib_ImportTestLib218w"
+	{
+		%Dependency "Lib_ImportTestLib218z"
+		{
+			Dependency.Indirect true
+		}
+	}
+	%Target "ImportTest_Native218b"
+	%Target "ImportTest_Native218"
+	%Target "ImportTest_Native217c"
+	%Target "ImportTest_Native217b"
+	%Target "ImportTest_Native217"
+	%Target "ImportTest_Native216"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native215"
+	%Target "ImportTest_Native214"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native213"
+	%Target "ImportTest_Native212"
+	%Target "ImportTest_Native211"
+	%Target "ImportTest_Native209"
+	%Target "ImportTest_Native210"
+	%Target "ImportTest_Native208"
+	%Target "ImportTest_Native207"
+	%Target "ImportTest_Native206"
+	%Target "ImportTest_Native205"
+	%Target "ImportTest_Native204"
+	%Target "ImportTest_Native202"
+	%Target "ImportTest_Native203"
+	%Target "ImportTest_Native200"
+	%Target "ImportTest_Native201"
+	%Target "ImportTest_Native196a"
+	%Target "ImportTest_Native196b"
+	%Target "ImportTest_Native197"
+	%Target "ImportTest_Native198"
+	%Target "ImportTest_Native195a"
+	%Target "ImportTest_Native195b"
+	%Target "ImportTest_Native195c"
+	%Target "ImportTest_Native195d"
+	%Target "ImportTest_Native195e"
+	%Target "ImportTest_Native195f"
+	%Target "ImportTest_Native194"
+	%Target "ImportTest_Native193"
+	%Target "ImportTest_Native192"
+	%Target "ImportTest_Native188"
+	%Target "ImportTest_Native189"
+	%Target "ImportTest_Native190"
+	%Target "Lib_ImportTestLib188b"
+	%Target "ImportTest_Native184"
+	%Target "ImportTest_Native185"
+	%Target "ImportTest_Native183"
+	%Target "Com_ImportTestNative183PreBuild"
+	%Target "Com_ImportTestNative183C"
+	%Target "ImportTest_Native181"
+	%Target "ImportTest_Native180"
+	%Target "ImportTest_Native177"
+	%Target "ImportTest_Native172"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native171"
+	%Target "Lib_ImportTestLib129"
+	{
+		!PlatformFamily "Windows"
+	}
+	// The relative marker must use Malterlib's working directory after app125's CMake POST_BUILD runs in wd125.
+	Property.MalterlibPostBuildScript_Last `MToolCMake -E touch rel125.marker\r\n`
+	{
+		!!Target:Target.BaseName "t_app125"
+	}
+	%Target "ImportTest_Native115"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native160"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native86"
+	%Target "ImportTest_Native100"
+	%Target "ImportTest_Native103"
+	%Target "ImportTest_Native105"
+	%Target "ImportTest_Native114"
+	{
+		!PlatformFamily "Windows"
+	}
+	%Target "ImportTest_Native85"
+	%Target "ImportTest_Native74"
+	%Target "ImportTest_Native56"
+	%Target "ImportTest_Native54"
+	%Target "ImportTest_Native55"
+	%Target "ImportTest_Native50"
+	%Target "ImportTest_Native51"
+	%Target "ImportTest_Native43"
+	%Target "ImportTest_Native"
+	%Target "ImportTest_Native24"
+	%Target "ImportTest_Native37"
+	%Target "ImportTest_Native39"
+}

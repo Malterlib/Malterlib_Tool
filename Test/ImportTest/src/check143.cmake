@@ -1,0 +1,5 @@
+foreach(File app143 asset143.txt)
+  if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/${File}" AND NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/${File}.exe")
+    message(FATAL_ERROR "No ${File} in ${CMAKE_CURRENT_BINARY_DIR}")
+  endif()
+endforeach()

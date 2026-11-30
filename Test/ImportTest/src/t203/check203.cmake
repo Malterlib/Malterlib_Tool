@@ -1,0 +1,6 @@
+foreach(Dir ${DIRS})
+  if(NOT IS_DIRECTORY "${Dir}")
+    message(FATAL_ERROR "No directory ${Dir}")
+  endif()
+endforeach()
+file(WRITE "${OUT}" "203")

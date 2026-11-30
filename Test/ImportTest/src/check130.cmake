@@ -1,0 +1,3 @@
+if(NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/app130" AND NOT EXISTS "${CMAKE_CURRENT_BINARY_DIR}/app130.exe")
+  message(FATAL_ERROR "Not in the directory of app130: ${CMAKE_CURRENT_BINARY_DIR}")
+endif()

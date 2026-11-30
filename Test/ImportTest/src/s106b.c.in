@@ -1,0 +1,4 @@
+int f_S106b(void)
+{
+	return 1;
+}

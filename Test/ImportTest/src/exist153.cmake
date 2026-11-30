@@ -1,0 +1,5 @@
+foreach(File ${FILES})
+  if(NOT EXISTS "${File}")
+    message(FATAL_ERROR "No ${File}")
+  endif()
+endforeach()

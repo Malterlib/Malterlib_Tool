@@ -1,0 +1,8 @@
+list(GET FILES 0 DIRECTORY)
+list(GET FILES 1 FILE)
+if(NOT EXISTS "${DIRECTORY}/${NAME}")
+  message(FATAL_ERROR "The directory of the first target is missing its file: ${DIRECTORY}/${NAME}")
+endif()
+if(NOT EXISTS "${FILE}")
+  message(FATAL_ERROR "The file of the second target is missing: ${FILE}")
+endif()

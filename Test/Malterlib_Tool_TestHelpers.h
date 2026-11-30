@@ -41,6 +41,7 @@ namespace NMib::NTool::NTestHelpers
 		TCFuture<CStr> f_Git(TCVector<CStr> _Params);
 		TCFuture<CProcessLaunchActor::CSimpleLaunchResult> f_Tool(TCVector<CStr> _Params, bool _bMib = false);
 		TCFuture<CProcessLaunchActor::CSimpleLaunchResult> f_ToolWithStdIn(TCVector<CStr> _Params, CStr _Input);
+		TCFuture<CProcessLaunchActor::CSimpleLaunchResult> f_RunWithStdIn(CStr _Executable, TCVector<CStr> _Params, CStr _Directory, CStr _Input);
 		TCFuture<CProcessLaunchActor::CSimpleLaunchResult> f_ToolWatchingOutput(TCVector<CStr> _Params, bool _bMib, CStr _Text, TCPromise<void> _TextSeen);
 
 		CStr f_ShellScriptTool(CStr const &_Script) const;

@@ -1,0 +1,4 @@
+extern "C" int f_98b(void)
+{
+	return 0;
+}

@@ -1,0 +1,4 @@
+int f_Shared107(void)
+{
+	return 107;
+}

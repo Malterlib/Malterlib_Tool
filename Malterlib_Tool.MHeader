@@ -706,6 +706,9 @@ Repository
 	// ThirdPartyLicenses holds verbatim third-party license texts (used as
 	// LicenseFiles sources); they must not get Malterlib license headers.
 	License #<Exclude> =+ ["ThirdPartyLicenses/*"]
+
+	// REUSE.toml records the fixture licenses so the fixture files can stay intact.
+	MalterlibRepoReusePaths =+ ["Test/ImportTest/*"]
 }
 
 Property

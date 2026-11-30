@@ -231,10 +231,15 @@ namespace NMib::NTool::NTestHelpers
 		co_return co_await f_Run(m_ToolDirectory / ("MTool" + CFile::mc_ExecutableExtension), fg_Move(_Params), m_Root, _bMib);
 	}
 
-	// The input is sent once the tool has launched, and stdin is closed behind it.
 	TCFuture<CProcessLaunchActor::CSimpleLaunchResult> CRepositoryFixture::f_ToolWithStdIn(TCVector<CStr> _Params, CStr _Input)
 	{
-		auto Capture = co_await (g_CaptureExceptions % "Launching MTool with stdin");
+		return f_RunWithStdIn(m_ToolDirectory / ("MTool" + CFile::mc_ExecutableExtension), fg_Move(_Params), m_Root, fg_Move(_Input));
+	}
+
+	// Close stdin after sending the input so the child sees EOF.
+	TCFuture<CProcessLaunchActor::CSimpleLaunchResult> CRepositoryFixture::f_RunWithStdIn(CStr _Executable, TCVector<CStr> _Params, CStr _Directory, CStr _Input)
+	{
+		auto Capture = co_await (g_CaptureExceptions % ("Launching '{}' with stdin"_f << _Executable));
 
 		struct CState
 		{
@@ -244,14 +249,7 @@ namespace NMib::NTool::NTestHelpers
 		};
 
 		NStorage::TCSharedPointer<CState> pState = fg_Construct();
-		CProcessLaunchActor::CSimpleLaunch Launch
-			{
-				m_ToolDirectory / ("MTool" + CFile::mc_ExecutableExtension)
-				, fg_Move(_Params)
-				, m_Root
-				, CProcessLaunchActor::ESimpleLaunchFlag_None
-			}
-		;
+		CProcessLaunchActor::CSimpleLaunch Launch{_Executable, fg_Move(_Params), _Directory, CProcessLaunchActor::ESimpleLaunchFlag_None};
 		Launch.m_Params.m_Environment = m_Environment;
 		Launch.m_Params.m_bMergeEnvironment = false;
 		Launch.m_bWholeLineOutput = false;

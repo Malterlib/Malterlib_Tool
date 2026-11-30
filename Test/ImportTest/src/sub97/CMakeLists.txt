@@ -1,0 +1,4 @@
+add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/gen97.c"
+  COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/../app97.c" "${CMAKE_CURRENT_BINARY_DIR}/gen97.c"
+  DEPENDS "${CMAKE_BINARY_DIR}/post97.txt")
+add_executable(app97b "${CMAKE_CURRENT_BINARY_DIR}/gen97.c")

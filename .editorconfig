@@ -84,3 +84,15 @@ indent_style = unset
 indent_size = unset
 tab_width = unset
 max_line_length = unset
+
+# Preserve the formatting of the CMake and native test fixtures.
+[Test/ImportTest/{src,native}/**]
+malterlib_format = unset
+indent_style = unset
+indent_size = unset
+tab_width = unset
+max_line_length = unset
+
+# The fixture header contains long commands expressed as single strings.
+[Test/ImportTest/ImportTest.MHeader]
+max_line_length = unset
