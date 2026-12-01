@@ -335,9 +335,10 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 					if (NMib::NTool::fg_IsInProtectedDirectory(Param, ProtectDirs))
 					{
 						//DConOut("Protected Param: {}" DNewLine, Param);
-						// The protection check resolves ".." by name. Without expansion, even an absolute argument can lead the tool
-						// to a different directory if it follows a symbolic link before resolving "..".
-						Params.f_Insert(NMib::NTool::fg_ProtectedDirectoryForwardPath(Param));
+						// The tool gets the argument as written. A relative argument resolves against the runner's working directory,
+						// and the check resolves ".." by name, so arguments in a protected directory are absolute paths that are the same on runner
+						// and client.
+						Params.f_Insert(Param);
 
 						continue;
 					}
@@ -382,6 +383,8 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 					RemoteFile.m_RemoteFiles.f_Insert(RemoteFileName);
 				}
 
+				// The tool gets the staged copy by its name, without a final "." component of the argument. A directory that a tool must
+				// use in place, such as the contents of a shared directory, belongs in ProtectedDirs.
 				Param = CFile::fs_AppendPath(DestinationDir, CFile::fs_GetFile(OriginalParam));
 				auto &Uploaded = UploadedFiles[Param];
 				Uploaded.m_Path = OriginalParam;
