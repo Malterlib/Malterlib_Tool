@@ -119,6 +119,22 @@ namespace NMib::NTool
 				fCheckPrefixed("UncExpandedAgainAfterPrefix", "//?/UNC/server/Shared/Cache //", "//server/Shared/Cache", true);
 			};
 
+			DMibTestCategory("ExtendedLengthPrefixLiteralWindowsNames")
+			{
+				auto fCheckLiteral = [&](CStr const &_Case, CStr const &_Path, CStr const &_ProtectedDirectory, bool _bWindowsPaths, bool _bExpected)
+					{
+						DMibTestPath(_Case);
+						DMibExpect(fg_IsInProtectedDirectory(_Path, {_ProtectedDirectory}, false, _bWindowsPaths), ==, _bExpected);
+					}
+				;
+
+				fCheckLiteral("PrefixedPathMatchesEntry", "//?/C:/Build/Symbols", "C:/Build/Symbols", true, true);
+				fCheckLiteral("PrefixedEntryMatchesPath", "C:/Build/Symbols/Job", "//?/C:/Build/Symbols", true, true);
+				fCheckLiteral("PrefixedUncMatchesUnc", "//?/UNC/server/Shared/Cache/Job", "//server/Shared/Cache", true, true);
+				fCheckLiteral("PeriodStaysName", "//?/C:/Build/Symbols./Job", "C:/Build/Symbols", true, false);
+				fCheckLiteral("PosixPrefixIsLiteral", "//?/C:/Build/Symbols", "C:/Build/Symbols", false, false);
+			};
+
 			DMibTestCategory("UncRoot")
 			{
 				auto fCheckUnc = [&](CStr const &_Case, CStr const &_Path, bool _bExpected)
@@ -167,16 +183,32 @@ namespace NMib::NTool
 				DMibTestPath("DriveRelativeEntry");
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Work/Shared", {"C:Work/Shared/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Work/Shared/Job", {"C:Work/Shared"}, true));
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/Work/Shared/Job", {"C:\\Work\\Shared"}, true));
 			}
 
 			{
+				DMibTestPath("BareDriveEntry");
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/Symbols", {"Z:"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/Symbols", {"Z:"}, false));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:\\Symbols\\Job", {"Z:"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Y:/Symbols", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Z:Symbols", {"Z:"}, true));
+			}
+
+			{
+				DMibTestPath("BareDriveArgument");
+				DMibExpectTrue(fg_IsInProtectedDirectory("C:", {"C:/"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("C:", {"C:/"}, false));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Y:", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Z:", {"Z:/Symbols"}, true));
+			}
+
+			{
 				DMibTestPath("DriveRelativeArgument");
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:.", {"C:/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Shared", {"C:/"}, true));
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:/"}, false));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/", {"C:/"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:\\", {"C:/"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/Build/..", {"C:/"}, true));
@@ -202,79 +234,6 @@ namespace NMib::NTool
 				DMibExpectFalse(fg_IsMalformedExtendedLengthPath("C:/Build"));
 				DMibExpectFalse(fg_IsMalformedExtendedLengthPath("/Build"));
 			}
-
-			DMibTestCategory("ForwardPath")
-			{
-				auto fCheckForward = [&](CStr const &_Case, CStr const &_Param, bool _bWin32PathNames, CStr const &_Expected)
-					{
-						DMibTestPath(_Case);
-						// The default separator mode on Windows would emit backslashes even in cases that disable Win32 name trimming.
-						DMibExpect(fg_ProtectedDirectoryForwardPath(_Param, _bWin32PathNames, false), ==, _Expected);
-					}
-				;
-
-				auto fNativeSeparators = [](CStr const &_Path)
-					{
-						CStr Path = _Path;
-						NStr::fg_StrReplaceChar(Path, '/', '\\');
-						return Path;
-					}
-				;
-
-				CStr CurrentDirectory = NFile::CFile::fs_GetCurrentDirectory();
-				// On Windows, a leading slash takes its drive or UNC server from the working directory. On POSIX, the prefix is empty.
-				CStr Drive = NFile::CFile::fs_GetExpandedPath(CStr("/"), true).f_TrimRight("/");
-
-				fCheckForward("Win32ChangesNames", "C:/Build./Symbols", true, "C:\\Build\\Symbols");
-				fCheckForward("Win32KeepsNames", "C:/Build/Symbols", true, "C:\\Build\\Symbols");
-				fCheckForward("Win32NativeSeparators", "C:\\Build\\Symbols", true, "C:\\Build\\Symbols");
-				fCheckForward("Win32RelativeIsAbsolute", "Symbols", true, fNativeSeparators(CurrentDirectory / "Symbols"));
-				fCheckForward("RelativeIsAbsolute", "Symbols", false, CurrentDirectory / "Symbols");
-				fCheckForward("RelativeTrailingSeparator", "Symbols/", false, (CurrentDirectory / "Symbols") + "/");
-				fCheckForward("Win32RelativeTrailingSeparator", "Symbols/", true, fNativeSeparators((CurrentDirectory / "Symbols") + "/"));
-				fCheckForward("RelativeComponentsResolved", "/Build/./Tools/../Symbols", false, Drive + "/Build/Symbols");
-				fCheckForward("PosixNamesAreLiteral", "/Build./Symbols", false, Drive + "/Build./Symbols");
-#ifndef DPlatformFamily_Windows
-				fCheckForward("Root", "/", false, "/");
-#endif
-				fCheckForward("DriveRoot", "C:/", true, "C:\\");
-				fCheckForward("DriveRootFromParent", "C:/Build/..", true, "C:\\");
-				fCheckForward("DriveRootFromParentPosixNames", "C:/Build/..", false, "C:/");
-				fCheckForward("ExtendedLengthKeepsPrefix", "//?/C:/Build/Shared", true, "\\\\?\\C:\\Build\\Shared");
-				fCheckForward("ExtendedLengthNativeSeparators", "\\\\?\\C:\\Build\\Shared", true, "\\\\?\\C:\\Build\\Shared");
-				fCheckForward("ExtendedLengthUNCKeepsPrefix", "//?/UNC/server/share/Build", true, "\\\\?\\UNC\\server\\share\\Build");
-				fCheckForward("ExtendedLengthPosixNamesAreLiteral", "//?/C:/Build/Shared", false, "//?/C:/Build/Shared");
-				{
-					DMibTestPath("ExtendedLengthLiteralWindowsNamesKeepPrefix");
-					DMibExpect(fg_ProtectedDirectoryForwardPath("//?/C:/Build/Shared", false, true), ==, "\\\\?\\C:\\Build\\Shared");
-					DMibExpect(fg_ProtectedDirectoryForwardPath("//?/C:/Build/Shared./Job", false, true), ==, "\\\\?\\C:\\Build\\Shared.\\Job");
-				}
-				{
-					DMibTestPath("WindowsPathsNativeSeparators");
-					DMibExpect(fg_ProtectedDirectoryForwardPath("C:/Build/Symbols", false, true), ==, "C:\\Build\\Symbols");
-					DMibExpect(fg_ProtectedDirectoryForwardPath("C:/", false, true), ==, "C:\\");
-				}
-				fCheckForward("ExtendedLengthChangedNamesLosePrefix", "//?/C:/Build./Shared", true, "C:\\Build\\Shared");
-				fCheckForward("TrailingSeparatorsForwardedAsOne", "C:/Build./Shared//", true, "C:\\Build\\Shared\\");
-
-				for
-				(
-					auto const &Param :
-					{
-						CStr("/Build/./Symbols/")
-						, CStr("//?/C:/Build/Shared")
-						, CStr("//?/C:/Build./Shared")
-						, CStr("\\\\?\\C:\\Build\\Shared")
-						, CStr("//?/UNC/server/share/Build")
-						, CStr("C:/Build/..")
-					}
-				)
-				{
-					DMibTestPath(Param);
-					CStr Forwarded = fg_ProtectedDirectoryForwardPath(Param, true);
-					DMibExpect(fg_ProtectedDirectoryComparePath(Forwarded, true), ==, fg_ProtectedDirectoryComparePath(Param, true));
-				}
-			};
 		};
 	}
 

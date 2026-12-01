@@ -23,10 +23,17 @@ namespace NMib::NTool
 	inline constexpr bool gc_bWindowsPaths = false;
 #endif
 
-	NStr::CStr fg_ProtectedDirectoryComparePath(NStr::CStr const &_Path, bool _bWin32PathNames);
+	NStr::CStr fg_ProtectedDirectoryComparePath(NStr::CStr const &_Path, bool _bWin32PathNames, bool _bWindowsPaths = gc_bWindowsPaths);
 	bool fg_IsMalformedExtendedLengthPath(NStr::CStr const &_Path);
-	bool fg_IsInProtectedDirectory(NStr::CStr const &_Path, NContainer::TCVector<NStr::CStr> const &_ProtectedDirectories, bool _bWin32PathNames = gc_bWin32PathNames);
-	NStr::CStr fg_ProtectedDirectoryForwardPath(NStr::CStr const &_Param, bool _bWin32PathNames = gc_bWin32PathNames, bool _bWindowsPaths = gc_bWindowsPaths);
+	auto fg_IsInProtectedDirectory
+		(
+			NStr::CStr const &_Path
+			, NContainer::TCVector<NStr::CStr> const &_ProtectedDirectories
+			, bool _bWin32PathNames = gc_bWin32PathNames
+			, bool _bWindowsPaths = gc_bWindowsPaths
+		)
+		-> bool
+	;
 }
 
 #include "Malterlib_Tool_App_MTool_BuildServerHelpers.hpp"
