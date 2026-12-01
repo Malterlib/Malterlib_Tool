@@ -119,6 +119,22 @@ namespace NMib::NTool
 				fCheckPrefixed("UncExpandedAgainAfterPrefix", "//?/UNC/server/Shared/Cache //", "//server/Shared/Cache", true);
 			};
 
+			DMibTestCategory("ExtendedLengthPrefixLiteralWindowsNames")
+			{
+				auto fCheckLiteral = [&](CStr const &_Case, CStr const &_Path, CStr const &_ProtectedDirectory, bool _bWindowsPaths, bool _bExpected)
+					{
+						DMibTestPath(_Case);
+						DMibExpect(fg_IsInProtectedDirectory(_Path, {_ProtectedDirectory}, false, _bWindowsPaths), ==, _bExpected);
+					}
+				;
+
+				fCheckLiteral("PrefixedPathMatchesEntry", "//?/C:/Build/Symbols", "C:/Build/Symbols", true, true);
+				fCheckLiteral("PrefixedEntryMatchesPath", "C:/Build/Symbols/Job", "//?/C:/Build/Symbols", true, true);
+				fCheckLiteral("PrefixedUncMatchesUnc", "//?/UNC/server/Shared/Cache/Job", "//server/Shared/Cache", true, true);
+				fCheckLiteral("PeriodStaysName", "//?/C:/Build/Symbols./Job", "C:/Build/Symbols", true, false);
+				fCheckLiteral("PosixPrefixIsLiteral", "//?/C:/Build/Symbols", "C:/Build/Symbols", false, false);
+			};
+
 			DMibTestCategory("UncRoot")
 			{
 				auto fCheckUnc = [&](CStr const &_Case, CStr const &_Path, bool _bExpected)
@@ -167,16 +183,32 @@ namespace NMib::NTool
 				DMibTestPath("DriveRelativeEntry");
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Work/Shared", {"C:Work/Shared/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Work/Shared/Job", {"C:Work/Shared"}, true));
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/Work/Shared/Job", {"C:\\Work\\Shared"}, true));
 			}
 
 			{
+				DMibTestPath("BareDriveEntry");
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/Symbols", {"Z:"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/Symbols", {"Z:"}, false));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:\\Symbols\\Job", {"Z:"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:/", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Y:/Symbols", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Z:Symbols", {"Z:"}, true));
+			}
+
+			{
+				DMibTestPath("BareDriveArgument");
+				DMibExpectTrue(fg_IsInProtectedDirectory("C:", {"C:/"}, true));
+				DMibExpectTrue(fg_IsInProtectedDirectory("C:", {"C:/"}, false));
+				DMibExpectTrue(fg_IsInProtectedDirectory("Z:", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Y:", {"Z:"}, true));
+				DMibExpectFalse(fg_IsInProtectedDirectory("Z:", {"Z:/Symbols"}, true));
+			}
+
+			{
 				DMibTestPath("DriveRelativeArgument");
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:.", {"C:/"}, true));
 				DMibExpectFalse(fg_IsInProtectedDirectory("C:Shared", {"C:/"}, true));
-				DMibExpectFalse(fg_IsInProtectedDirectory("C:", {"C:/"}, false));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/", {"C:/"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:\\", {"C:/"}, true));
 				DMibExpectTrue(fg_IsInProtectedDirectory("C:/Build/..", {"C:/"}, true));
@@ -238,6 +270,7 @@ namespace NMib::NTool
 				fCheckForward("Root", "/", false, "/");
 #endif
 				fCheckForward("DriveRoot", "C:/", true, "C:\\");
+				fCheckForward("BareDriveIsRoot", "Z:", true, "Z:\\");
 				fCheckForward("DriveRootFromParent", "C:/Build/..", true, "C:\\");
 				fCheckForward("DriveRootFromParentPosixNames", "C:/Build/..", false, "C:/");
 				fCheckForward("ExtendedLengthKeepsPrefix", "//?/C:/Build/Shared", true, "\\\\?\\C:\\Build\\Shared");
@@ -255,7 +288,17 @@ namespace NMib::NTool
 					DMibExpect(fg_ProtectedDirectoryForwardPath("C:/", false, true), ==, "C:\\");
 				}
 				fCheckForward("ExtendedLengthChangedNamesLosePrefix", "//?/C:/Build./Shared", true, "C:\\Build\\Shared");
+				fCheckForward("ExtendedLengthDriveRootFromParent", "//?/C:/Build/..", true, "\\\\?\\C:\\");
+				{
+					DMibTestPath("ExtendedLengthDriveRootFromParentLiteralWindowsNames");
+					DMibExpect(fg_ProtectedDirectoryForwardPath("//?/C:/Build/..", false, true), ==, "\\\\?\\C:\\");
+				}
 				fCheckForward("TrailingSeparatorsForwardedAsOne", "C:/Build./Shared//", true, "C:\\Build\\Shared\\");
+				fCheckForward("ContentsSuffixKept", "/Build/Tools/../Assets/.", false, Drive + "/Build/Assets/.");
+				fCheckForward("ContentsSuffixBeforeSeparatorKept", "/Build/Assets/./", false, Drive + "/Build/Assets/.");
+				fCheckForward("WorkingDirectoryContents", ".", false, CurrentDirectory + "/.");
+				fCheckForward("WorkingDirectoryContentsWithSeparator", "./", false, CurrentDirectory + "/.");
+				fCheckForward("Win32ContentsSuffixKept", "C:\\Build.\\Assets\\.", true, "C:\\Build\\Assets\\.");
 
 				for
 				(

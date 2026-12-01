@@ -382,6 +382,8 @@ aint CTool_BuildServerTool::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr
 					RemoteFile.m_RemoteFiles.f_Insert(RemoteFileName);
 				}
 
+				// The tool gets the staged copy by its name, without a final "." component of the argument. A directory that a tool must
+				// use in place, such as the contents of a shared directory, belongs in ProtectedDirs.
 				Param = CFile::fs_AppendPath(DestinationDir, CFile::fs_GetFile(OriginalParam));
 				auto &Uploaded = UploadedFiles[Param];
 				Uploaded.m_Path = OriginalParam;
