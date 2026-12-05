@@ -59,20 +59,10 @@ aint CTool_PerforceSubmitInStream::f_Run(TCVector<CStr> const &_Files, TCMap<CSt
 	CStr Workspace = f_GetOption(_Params, "Workspace").f_Trim();
 	CStr File = f_GetOption(_Params, "File").f_Trim();
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-
 	DConOut("Workspace: {}{\n}", Workspace);
 	DConOut("File: {}{\n}", File);
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = Workspace;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect(Workspace);
 
 	DConOut("Logged in to perforce{\n}", 0);
 
@@ -173,13 +163,7 @@ aint CTool_PerforceSubmitInStream::f_Run(TCVector<CStr> const &_Files, TCMap<CSt
 	pClient->f_ShelveChangelist(DestinationChangelist, false, true, SourceFileInDestinationStream);
 	pClient->f_MoveToChangelist(SourceFileInDestinationStream, SourceChangelist);
 
-	TCUniquePointer<CPerforceClientThrow> pDestinationClient;
-	CPerforceClient::CConnectionInfo DestinationConnectionInfo;
-	DestinationConnectionInfo.m_Server = P4Port;
-	DestinationConnectionInfo.m_User = P4User;
-	DestinationConnectionInfo.m_Client = DestinationWorkspace;
-
-	pDestinationClient = fg_Construct(DestinationConnectionInfo);
+	TCUniquePointer<CPerforceClientThrow> pDestinationClient = fg_Construct(fg_PerforceWorkspaceConnection(*pClient, DestinationWorkspace));
 	pDestinationClient->f_Login(CStr());
 
 	pDestinationClient->f_SetChangelistClient(DestinationChangelist, DestinationWorkspace);

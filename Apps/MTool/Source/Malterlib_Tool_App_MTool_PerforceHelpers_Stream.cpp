@@ -24,20 +24,9 @@ aint CTool_PerforceInitializeStream::f_Run(TCVector<CStr> const &_Files, TCMap<C
 
 	CStr StreamName = f_GetOption(_Params, "Stream").f_Trim();
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
 	DConOut("Stream: {}{\n}", StreamName);
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	DConOut("Logged in to perforce{\n}", 0);
 
@@ -89,19 +78,8 @@ aint CTool_PerforceSwitchWorkspaceTaskStream::f_Run(TCVector<CStr> const &_Files
 
 	bool bSwitchOwned = f_GetOption(_Params, "SwitchOwned", "").f_Trim() == "true";
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
 	DConOut("Stream: {}{\n}", StreamName);
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 
@@ -210,7 +188,7 @@ void CTool_PerforceCreateStreamBranches::fs_CreateStreamBranchForStreams(CPerfor
 
 	CPerforceClient::CBranchSpec Branch;
 
-	Branch.m_Owner = _Functions.f_GetClient().f_GetUser();
+	Branch.m_Owner = _Functions.f_GetClient().f_GetActiveUser();
 
 	CPerforceClient::CStream Stream = _Functions.f_GetStreamCached(_From);
 
@@ -289,18 +267,7 @@ aint CTool_PerforceCreateStreamBranches::f_Run(TCVector<CStr> const &_Files, TCM
 	if (StreamRoot.f_IsEmpty())
 		DError("You have to specify a stream");
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 
@@ -440,7 +407,7 @@ void CTool_PerforceCreatePatchesForStream::fs_CreatePatchesForStream(CPerforceFu
 
 		CPerforceClient::CBranchSpec Branch;
 
-		Branch.m_Owner = _Functions.f_GetClient().f_GetUser();
+		Branch.m_Owner = _Functions.f_GetClient().f_GetActiveUser();
 
 		CPerforceClient::CStream StreamFrom = _Functions.f_GetStreamCached(iStream.f_GetKey());
 		CPerforceClient::CStream StreamTo = _Functions.f_GetStreamCached(*iStream);
@@ -527,26 +494,13 @@ aint CTool_PerforceCreatePatchesForStream::f_Run(TCVector<CStr> const &_Files, T
 
 	bool bForChildren = f_GetOption(_Params, "ForChildren", "") == "true";
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 	CPerforce_TemporaryStreamSwitcher StreamSwitcher(Functions);
 	CStr DestinationWorkspace = StreamSwitcher.f_GetClientForStream(StreamRoot);
 
-	ConnectionInfo.m_Client = DestinationWorkspace;
-
-	pClient = fg_Construct(ConnectionInfo);
+	pClient = fg_Construct(fg_PerforceWorkspaceConnection(*pClient, DestinationWorkspace));
 	pClient->f_Login(CStr());
 
 	if (bForChildren)
@@ -588,27 +542,14 @@ aint CTool_PerforceSetBuildServer::f_Run(TCVector<CStr> const &_Files, TCMap<CSt
 	if (Action != "Add" && Action != "Remove")
 		DError("You have to specify Action=Add or Action=Remove");
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 
 	CPerforce_TemporaryStreamSwitcher StreamSwitcher(Functions);
 	CStr DestinationWorkspace = StreamSwitcher.f_GetClientForStream(StreamRoot);
 
-	ConnectionInfo.m_Client = DestinationWorkspace;
-
-	pClient = fg_Construct(ConnectionInfo);
+	pClient = fg_Construct(fg_PerforceWorkspaceConnection(*pClient, DestinationWorkspace));
 	pClient->f_Login(CStr());
 
 	if (Action == "Add")

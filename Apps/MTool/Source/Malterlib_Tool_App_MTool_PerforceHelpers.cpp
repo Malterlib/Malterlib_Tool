@@ -94,6 +94,56 @@ CStr fg_AskUser(CBlockingStdInReader &_StdIn, CStr const &_Text)
 	return _StdIn.f_ReadLine().f_Trim(ToTrim);
 }
 
+// P4V supplies its selected connection in P4PORT, P4USER and P4CLIENT. Perforce settings supply any missing values.
+TCUniquePointer<CPerforceClientThrow> fg_PerforceConnect(CStr const &_Workspace)
+{
+	CPerforceClient::CConnectionInfo ConnectionInfo;
+	ConnectionInfo.m_Server = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
+	ConnectionInfo.m_User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
+	ConnectionInfo.m_Client = _Workspace ? _Workspace : fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
+	bool bConfigInEnvironment = false;
+	fg_GetSys()->f_GetEnvironmentVariable("P4CONFIG", {}, &bConfigInEnvironment);
+	// Stream initialization writes .p4config. Read it even before saving the P4CONFIG setting.
+	if (!bConfigInEnvironment)
+		ConnectionInfo.m_ConfigName = ".p4config";
+
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_Construct(ConnectionInfo);
+	pClient->f_Login(CStr());
+
+	if (!bConfigInEnvironment && pClient->f_GetEnvVar("P4CONFIG") != ".p4config")
+	{
+		DConOut("Setting P4CONFIG to .p4config{\n}", 0);
+		pClient->f_SetEnvVar("P4CONFIG", ".p4config");
+	}
+
+	CStr Workspace = pClient->f_GetActiveClient();
+	DConOut("P4PORT={}\n", pClient->f_GetActiveServer());
+	DConOut("P4USER={}\n", pClient->f_GetActiveUser());
+	DConOut("P4CLIENT={}\n", Workspace);
+
+	// Perforce defaults the workspace name to the host and returns a template for a missing workspace.
+	if (pClient->f_GetClients(Workspace).f_IsEmpty())
+	{
+		if (_Workspace)
+			DError("There is no Perforce workspace named '{}'. Pass an existing workspace with Workspace=."_f << Workspace);
+
+		DError("There is no Perforce workspace named '{}'. Choose the workspace with P4CLIENT in the environment."_f << Workspace);
+	}
+
+	return pClient;
+}
+
+CPerforceClient::CConnectionInfo fg_PerforceWorkspaceConnection(CPerforceClientThrow &_Client, CStr const &_Workspace)
+{
+	CPerforceClient::CConnectionInfo ConnectionInfo = _Client.f_GetConnectionInfo();
+	ConnectionInfo.m_Server = _Client.f_GetActiveServer();
+	ConnectionInfo.m_User = _Client.f_GetActiveUser();
+	ConnectionInfo.m_Host = _Client.f_GetActiveHost();
+	ConnectionInfo.m_Client = _Workspace;
+
+	return ConnectionInfo;
+}
+
 // Resolve _File with p4 resolve -as, limited to _Changelist when nonzero. Files changed on both sides require review even if
 // Perforce can merge them without conflicts. Return the unresolved files and commands to continue, or an empty report.
 CStr fg_PerforceResolveSafe(CPerforceClientThrow &_Client, CStr const &_File, uint32 _Changelist)
@@ -217,26 +267,11 @@ aint CTool_PerforceRunScript::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CS
 	;
 	CStr File = f_GetOption(_Params, "File").f_Trim();
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
 	fg_GetSys()->f_SetEnvironmentVariable("P4CHARSET", "");
 
 	DConOut("File: {}{\n}", File);
 
-	DConOut("P4PORT: {}{\n}", P4Port);
-	DConOut("P4USER: {}{\n}", P4User);
-	DConOut("P4CLIENT: {}{\n}", P4Client);
-
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	if (pClient->f_IsUTF8())
 		fg_GetSys()->f_SetEnvironmentVariable("P4CHARSET", "utf8");

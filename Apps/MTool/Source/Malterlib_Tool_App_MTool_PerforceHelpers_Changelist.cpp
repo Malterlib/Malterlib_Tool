@@ -25,20 +25,9 @@ aint CTool_PerforceForceDeleteChangelist::f_Run(TCVector<CStr> const &_Files, TC
 
 	uint32 SourceChangelist = Changelist.f_ToInt(uint32(0));
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
 	DConOut("Changelist: {}{\n}", Changelist);
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	DConOut("Logged in to perforce{\n}", 0);
 
@@ -117,23 +106,12 @@ aint CTool_PerforceTakeOwnership::f_Run(TCVector<CStr> const &_Files, TCMap<CStr
 	if (ChangeListNumber <= 0)
 		DError(fg_Format("Invalid change list number: {}", ChangeListNumber));
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
 	CBlockingStdInReader StdInReader;
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
-
-	pClient->f_SetChangelistOwner(ChangeListNumber, P4User);
-	pClient->f_SetChangelistClient(ChangeListNumber, P4Client);
+	pClient->f_SetChangelistOwner(ChangeListNumber, pClient->f_GetActiveUser());
+	pClient->f_SetChangelistClient(ChangeListNumber, pClient->f_GetActiveClient());
 
 	return 0;
 }
@@ -163,18 +141,7 @@ aint CTool_PerforceUnshelveRelatedStream::f_Run(TCVector<CStr> const &_Files, TC
 	if (ChangeListNumber <= 0)
 		DError(fg_Format("Invalid change list number: {}", ChangeListNumber));
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 
@@ -254,7 +221,7 @@ aint CTool_PerforceUnshelveRelatedStream::f_Run(TCVector<CStr> const &_Files, TC
 
 	CPerforceClient::CBranchSpec Branch;
 
-	Branch.m_Owner = pClient->f_GetUser();
+	Branch.m_Owner = pClient->f_GetActiveUser();
 
 	for (auto iStream = MappedStreams.f_GetIterator(); iStream; ++iStream)
 	{
@@ -305,11 +272,7 @@ aint CTool_PerforceConvertChangelistsToGit::f_Run(TCVector<CStr> const &_Files, 
 {
 	CStr SearchPath = f_GetOption(_Params, "SearchPath", "").f_Trim();
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 

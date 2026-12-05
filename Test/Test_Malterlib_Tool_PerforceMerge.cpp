@@ -289,6 +289,78 @@ namespace NMib::NTool
 
 			co_return fg_Move(Run);
 		}
+
+		struct CPerforceForceDeleteRun
+		{
+			CProcessLaunchActor::CSimpleLaunchResult m_Result;
+			TCVector<NPerforce::CPerforceClient::CChangeList> m_Pending;
+		};
+
+		auto fg_RunPerforceForceDeleteChangelist(CRepositoryFixture &_Repo) -> TCUnsafeFuture<CPerforceForceDeleteRun>
+		{
+			using namespace NPerforce;
+			using CPerforceFile = CPerforceTestServer::CFile;
+
+			CPerforceForceDeleteRun Run;
+			CStr MainRoot = _Repo.m_Root / "Main";
+
+			TCActor<CPerforceTestServer> Server = fg_Construct<CPerforceTestServer>();
+			co_await Server(&CPerforceTestServer::f_Start, _Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&CPerforceTestServer::f_GetPort);
+			co_await Server(&CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server(&CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"File.txt", "1\n"}}, CStr("Add the file"));
+			co_await Server(&CPerforceTestServer::f_CreateClient, CStr("MainWork"), CStr("//Streams/Main"), MainRoot);
+
+			auto Connection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, CStr());
+			auto MainConnection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, CStr("MainWork"));
+
+			uint32 Shelved = co_await
+				(
+					g_Dispatch(fg_BlockingActor()) / [MainConnection, MainRoot]() -> uint32
+					{
+						CPerforceClientThrow MainClient(MainConnection);
+						MainClient.f_Login(CStr());
+						MainClient.f_Sync(MainRoot / "...");
+						MainClient.f_OpenForEdit(MainRoot / "File.txt");
+						CFile::fs_WriteStringToFile(MainRoot / "File.txt", "1 main\n", false);
+						TCVector<CStr> Files = {"//Streams/Main/File.txt"};
+						uint32 Changelist = MainClient.f_CreateChangelist("Change the file", {}, Files);
+						MainClient.f_ShelveChangelist(Changelist, false, false, Files);
+						// Leave the shelf as the only thing blocking deletion.
+						MainClient.f_RevertChangelist(Changelist, false);
+
+						return Changelist;
+					}
+					% "Failed to shelve the change"
+				)
+			;
+
+			_Repo.f_SetPerforceEnvironment();
+			_Repo.m_Environment["P4PORT"] = Port;
+			_Repo.m_Environment["P4USER"] = "tester";
+			_Repo.m_Environment["P4CLIENT"] = "MainWork";
+			_Repo.m_Environment["P4HOST"] = MainConnection.m_Host;
+			_Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+
+			Run.m_Result = co_await _Repo.f_ToolWithStdIn({"PerforceForceDeleteChangelist", "Changelist={}"_f << Shelved}, "y\n");
+
+			Run.m_Pending = co_await
+				(
+					g_Dispatch(fg_BlockingActor()) / [Connection]() -> TCVector<CPerforceClient::CChangeList>
+					{
+						CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+
+						return Client.f_GetChangelists(CStr(), false, CStr(), "pending");
+					}
+					% "Failed to read the pending changelists"
+				)
+			;
+
+			co_return fg_Move(Run);
+		}
 	}
 
 	struct CPerforceMerge_Tests : CTest
@@ -384,6 +456,28 @@ namespace NMib::NTool
 			DMibExpect(Output.f_Find(Run.m_DevRoot / "Theirs.txt"), <, 0);
 			DMibExpect(Output.f_Find(Connection + " resolve -c "), >=, 0);
 			DMibExpect(Output.f_Find(Connection + " submit -c "), >=, 0);
+
+			co_return {};
+		};
+
+		DMibTestSuite("PerforceForceDeleteChangelist") -> TCFuture<void>
+		{
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the Perforce force delete tests: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			auto Run = co_await fg_RunPerforceForceDeleteChangelist(Repo);
+			CStr Output = Run.m_Result.f_GetCombinedOut();
+			if (Run.m_Result.m_ExitCode != 0 || !Run.m_Pending.f_IsEmpty())
+				DMibConOut("PerforceForceDeleteChangelist output:\n{}\n", Output);
+
+			DMibExpect(Run.m_Result.m_ExitCode, ==, 0u);
+			DMibExpectTrue(Run.m_Pending.f_IsEmpty());
 
 			co_return {};
 		};

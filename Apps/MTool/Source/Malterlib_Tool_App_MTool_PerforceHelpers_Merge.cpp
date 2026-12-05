@@ -97,24 +97,9 @@ aint CTool_PerforceMerge::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> 
 	DConOut("ChangeList={}\n", ChangeList);
 	DConOut("Direction={}\n", Direction);
 
-	CStr P4Port = fg_GetSys()->f_GetEnvironmentVariable("P4PORT");
-	CStr P4User = fg_GetSys()->f_GetEnvironmentVariable("P4USER");
-	CStr P4Client = fg_GetSys()->f_GetEnvironmentVariable("P4CLIENT");
-
-	DConOut("P4PORT={}\n", P4Port);
-	DConOut("P4USER={}\n", P4User);
-	DConOut("P4CLIENT={}\n", P4Client);
-
 	CBlockingStdInReader StdInReader;
 
-	TCUniquePointer<CPerforceClientThrow> pClient;
-	CPerforceClient::CConnectionInfo ConnectionInfo;
-	ConnectionInfo.m_Server = P4Port;
-	ConnectionInfo.m_User = P4User;
-	ConnectionInfo.m_Client = P4Client;
-
-	pClient = fg_Construct(ConnectionInfo);
-	pClient->f_Login(CStr());
+	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	CPerforceFunctions Functions(pClient);
 
@@ -338,12 +323,8 @@ aint CTool_PerforceMerge::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> 
 					DError("Cannot merge when there are opened files in destination workspace");
 				}
 
-				TCUniquePointer<CPerforceClientThrow> pClient;
-				CPerforceClient::CConnectionInfo ConnectionInfo;
-				ConnectionInfo.m_Server = P4Port;
-				ConnectionInfo.m_User = P4User;
-				ConnectionInfo.m_Client = DestinationWorkspace;
-				pClient = fg_Construct(ConnectionInfo);
+				CPerforceClient::CConnectionInfo ConnectionInfo = fg_PerforceWorkspaceConnection(*pClient, DestinationWorkspace);
+				TCUniquePointer<CPerforceClientThrow> pClient = fg_Construct(ConnectionInfo);
 				pClient->f_Login(CStr());
 
 				TCThreadSafeQueue<TCUniquePointer<CPerforceClientThrow>> ClientCache;
