@@ -130,6 +130,51 @@ namespace NMib::NTool
 				co_return {};
 			};
 
+			// Directory links let Windows run this test without symbolic link privileges.
+			DMibTestCategory("ResolvedSymbolicLink") -> TCFuture<void>
+			{
+				CStr OutputDirectory = Repo.m_Root / "resolved";
+				CStr Link = Repo.m_Root / "Pointer";
+				CStr First = Repo.m_Root / "First";
+				CStr Second = Repo.m_Root / "Second";
+				CFile::fs_CreateDirectory(First);
+				CFile::fs_CreateDirectory(Second);
+				CFile::fs_SetWriteTime(Second, CFile::fs_GetWriteTime(First) + NTime::CTimeSpanConvert::fs_CreateSecondSpan(10));
+				CFile::fs_CreateSymbolicLink(First, Link, EFileAttrib_Directory, ESymbolicLinkFlag_None);
+
+				Repo.f_Write
+					(
+						"Test.MBuildSystem"
+						, Repository
+						+ "%GenerateFile \"Resolved\"\n{\n\tGenerateFile\n\t{\n\t\tName `@(BuildSystemOutputDir)/Resolved.txt`\n\t\tContents \""
+						+ Link
+						+ "\"->ResolveSymbolicLink()\n\t}\n}\n"
+					)
+				;
+				{
+					DMibTestPath("Initial");
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Resolved.txt", true), ==, First);
+				}
+				{
+					DMibTestPath("Unchanged");
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system"), <, 0)(Result.f_GetCombinedOut());
+				}
+
+				CFile::fs_DeleteFile(Link);
+				CFile::fs_CreateSymbolicLink(Second, Link, EFileAttrib_Directory, ESymbolicLinkFlag_None);
+
+				auto Result = co_await fGenerate(OutputDirectory);
+				DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system because file changed"), >=, 0)(Result.f_GetCombinedOut());
+				DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Resolved.txt", true), ==, Second);
+
+				co_return {};
+			};
+
 			co_return {};
 		};
 	}
