@@ -87,17 +87,38 @@ aint CTool_PerforceMerge::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> 
 	CStr Direction = f_GetOption(_Params, "Direction").f_Trim();
 	CStr Child = f_GetOption(_Params, "Child", "").f_Trim();
 
+	auto fParseConfirm = [](CStr const &_Answer) -> CStr
+		{
+			if (_Answer.f_CmpNoCase("Y") == 0 || _Answer.f_CmpNoCase("Yes") == 0)
+				return "Yes";
+			if (_Answer.f_CmpNoCase("N") == 0 || _Answer.f_CmpNoCase("No") == 0)
+				return "No";
+			if (_Answer.f_CmpNoCase("NoSubmit") == 0)
+				return "NoSubmit";
+			return {};
+		}
+	;
+
 	if (StreamName.f_IsEmpty() && ChangeList.f_IsEmpty())
 		DError("You have to specify Stream or ChangeList");
 
 	if (Direction != "Parent" && Direction != "Child" && Direction != "Sibling")
 		DError("Direction has to be either 'Parent', 'Child' or 'Sibling'");
 
+	// An unset shell variable can expand to Confirm=. Fail without prompting.
+	CStr Confirm;
+	if (auto pConfirmOption = _Params.f_FindEqual("Confirm"))
+	{
+		Confirm = fParseConfirm(pConfirmOption->f_Trim());
+		if (Confirm.f_IsEmpty())
+			DError("Set Confirm to Yes, No or NoSubmit.");
+	}
+
 	DConOut("StreamName={}\n", StreamName);
 	DConOut("ChangeList={}\n", ChangeList);
 	DConOut("Direction={}\n", Direction);
 
-	CBlockingStdInReader StdInReader;
+	TCLazyInit<CBlockingStdInReader> StdInReader;
 
 	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
@@ -215,7 +236,7 @@ aint CTool_PerforceMerge::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> 
 
 			CStr Result;
 			if (Child.f_IsEmpty())
-				Result = fg_AskUser(StdInReader, "Which child stream do you want to merge into?{\n}");
+				Result = fg_AskUser(StdInReader, "Which child stream do you want to merge into?{\n}", "Use Child=<number> for one listed stream or Child=a for all listed streams.");
 			else
 				Result = Child;
 
@@ -907,9 +928,22 @@ aint CTool_PerforceMerge::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> 
 	if (bNeedMerge)
 	{
 		DConOut("Test merge took {} seconds{\n}{\n}", (EndTime - StartTime));
-		CStr Result = fg_AskUser(StdInReader, "Are you sure you want to do the merge? [Y/n/NoSubmit]{\n}");
+		CStr Result = Confirm;
+		if (Result.f_IsEmpty())
+		{
+			CStr Answer = fg_AskUser
+				(
+					StdInReader
+					, "Are you sure you want to do the merge? [Y/n/NoSubmit]{\n}"
+					, "Use Confirm=Yes to proceed, Confirm=No to stop after the test merge or Confirm=NoSubmit to leave changes open."
+				)
+			;
+			Result = Answer.f_IsEmpty() ? CStr("Yes") : fParseConfirm(Answer);
+		}
+		else
+			DConOut("Confirm={}{\n}", Result);
 
-		if (Result == "Y" || Result == "y" || Result == "" || Result == "NoSubmit")
+		if (Result == "Yes" || Result == "NoSubmit")
 		{
 			DConOut("Doing real merge{\n}{\n}", 0);
 			StartTime = Stopwatch.f_GetTime();

@@ -106,8 +106,6 @@ aint CTool_PerforceTakeOwnership::f_Run(TCVector<CStr> const &_Files, TCMap<CStr
 	if (ChangeListNumber <= 0)
 		DError(fg_Format("Invalid change list number: {}", ChangeListNumber));
 
-	CBlockingStdInReader StdInReader;
-
 	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 
 	pClient->f_SetChangelistOwner(ChangeListNumber, pClient->f_GetActiveUser());

@@ -51,30 +51,87 @@ namespace NMib::NTool
 			_Client.f_SetClient(_Name, Spec);
 		}
 
+		// Exclude the test server's submit workspaces.
+		TCVector<CStr> fg_GetWorkspaces(NPerforce::CPerforceClientThrow &_Client)
+		{
+			TCVector<CStr> Workspaces;
+			for (auto &Workspace : _Client.f_GetClients(CStr()))
+			{
+				if (!Workspace.f_StartsWith("PerforceTestServer_"))
+					Workspaces.f_Insert(Workspace);
+			}
+
+			return Workspaces;
+		}
+
+		auto fg_RunToolWithStdInFromEmptyFile(CRepositoryFixture &_Repo, TCVector<CStr> _Params) -> TCUnsafeFuture<CProcessLaunchActor::CSimpleLaunchResult>
+		{
+			CFile::fs_WriteStringToFile(_Repo.m_Root / "StdIn.txt", "", false);
+#ifdef DPlatformFamily_Windows
+			_Repo.m_Environment["MSYS2_ARG_CONV_EXCL"] = "*"; // Keep Git for Windows from converting stream names to local paths.
+#endif
+			TCVector<CStr> ShellParams = {"-c", "\"$0\" \"$@\" < StdIn.txt", _Repo.m_ToolDirectory / ("MTool" + CFile::mc_ExecutableExtension)};
+			ShellParams.f_Insert(fg_Move(_Params));
+
+			co_return co_await _Repo.f_Run(_Repo.m_Shell, fg_Move(ShellParams), _Repo.m_Root);
+		}
+
+		enum class EPerforceSettings
+		{
+			mc_Environment      // P4PORT, P4USER and P4CLIENT in the environment
+			, mc_ConfigFile     // P4PORT and P4USER in the config file, P4CLIENT in the environment
+			, mc_ConfigFileOnly // P4PORT, P4USER and P4CLIENT in the config file
+			, mc_NoWorkspace    // P4PORT and P4USER in the config file, P4CLIENT unset
+		};
+
+		struct CPerforceMergeOptions
+		{
+			CStr m_DevWorkspace = "DevWork";     // Empty leaves the destination workspace for PerforceMerge to create
+			CStr m_User = "tester";
+			EPerforceSettings m_Settings = EPerforceSettings::mc_Environment;
+			TCVector<CStr> m_Params;
+			CStr m_AskUser;                      // MTool_AskUser
+			CStr m_StdIn;                        // Piped to PerforceMerge when m_bStdIn
+			bool m_bStdIn = false;
+			bool m_bStdInFromFile = false;       // Redirect stdin from an empty file.
+			bool m_bOtherUserWorkspace = false;  // Another user's workspace on the destination stream and host
+			bool m_bConfigUnset = false;         // Unset P4CONFIG in the tool's environment.
+			CStr m_ConfigFileName = ".p4config"; // P4CONFIG in the environment and the name of the config file written
+		};
+
 		struct CPerforceMergeRun
 		{
 			CProcessLaunchActor::CSimpleLaunchResult m_Result;
 			CStr m_DevRoot;
+			CStr m_DevWorkspace;
 			CStr m_Port;
 			TCVector<CStr> m_Unresolved;  // Unresolved files in the destination workspace.
+			TCVector<CStr> m_Opened;      // Opened files in the destination workspace.
+			TCVector<CStr> m_OtherOpened; // Opened files in the other user's workspace.
 			TCMap<CStr, CStr> m_Contents; // Destination file contents after the merge attempt.
+			TCVector<CStr> m_Workspaces;
+			bool m_bDevWorkspaceExists = false;
 			bool m_bSubmitted = false;
 		};
 
 		// Both.txt has edits on separate lines in Main and Dev. Clash.txt has conflicting edits.
 		// A safe resolve leaves both files open for manual resolution.
-		auto fg_RunPerforceMerge(CRepositoryFixture &_Repo, CStr _Answer, CStr _DevWorkspace, CStr _User, bool _bSettingsInConfigFile) -> TCUnsafeFuture<CPerforceMergeRun>
+		// Include depot and stream names in the roots so PerforceMerge can derive the destination root.
+		auto fg_RunPerforceMerge(CRepositoryFixture &_Repo, CPerforceMergeOptions _Options) -> TCUnsafeFuture<CPerforceMergeRun>
 		{
 			using namespace NPerforce;
 			using CPerforceFile = CPerforceTestServer::CFile;
 
 			CPerforceMergeRun Run;
-			Run.m_DevRoot = _Repo.m_Root / "Dev";
-			CStr MainRoot = _Repo.m_Root / "Main";
+			Run.m_DevRoot = _Repo.m_Root / "Streams/Dev";
+			CStr MainRoot = _Repo.m_Root / "Streams/Main";
+			CStr OtherRoot = _Repo.m_Root / "Other/Streams/Dev";
 			CStr Host = "PerforceTestServer";
+			// The workspace that PerforceMerge creates is named for the user, host, depot and stream.
+			Run.m_DevWorkspace = _Options.m_DevWorkspace ? _Options.m_DevWorkspace : CStr("{}_{}_Streams_Dev"_f << _Options.m_User << Host);
 
 			TCActor<CPerforceTestServer> Server = fg_Construct<CPerforceTestServer>();
-			co_await Server(&CPerforceTestServer::f_Start, _Repo.m_Root / "Perforce", _User);
+			co_await Server(&CPerforceTestServer::f_Start, _Repo.m_Root / "Perforce", _Options.m_User);
 			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
 			// PerforceMerge counts changes using integrations outside the stream views, which p4d disallows by default.
 			co_await Server(&CPerforceTestServer::f_SetConfigurable, CStr("dm.integ.stream.allowdepotfilespec"), CStr("1"));
@@ -122,22 +179,37 @@ namespace NMib::NTool
 			;
 
 			// The destination client must belong to the configured user and host for PerforceMerge to find it.
-			auto DevConnection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, _DevWorkspace);
+			auto DevConnection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, Run.m_DevWorkspace);
 			int64 DevHead = co_await
 				(
-					g_Dispatch(fg_BlockingActor()) / [Connection, DevConnection, Host, MainRoot, DevRoot = Run.m_DevRoot, DevWorkspace = _DevWorkspace]() -> int64
+					g_Dispatch(fg_BlockingActor()) / [Connection, DevConnection, Host, MainRoot, OtherRoot, DevRoot = Run.m_DevRoot, Options = _Options]() -> int64
 					{
 						CPerforceClientThrow Client(Connection);
 						Client.f_Login(CStr());
 
 						fg_CreateWorkspace(Client, "MainWork", "//Streams/Main", MainRoot, Host);
-						fg_CreateWorkspace(Client, DevWorkspace, "//Streams/Dev", DevRoot, Host);
+						if (Options.m_DevWorkspace)
+						{
+							fg_CreateWorkspace(Client, Options.m_DevWorkspace, "//Streams/Dev", DevRoot, Host);
 
-						CPerforceClientThrow DevClient(DevConnection);
-						DevClient.f_Login(CStr());
-						DevClient.f_Sync(DevRoot / "...");
+							CPerforceClientThrow DevClient(DevConnection);
+							DevClient.f_Login(CStr());
+							DevClient.f_Sync(DevRoot / "...");
+						}
 
-						return DevClient.f_GetHeadChangelist("//Streams/Dev/...");
+						if (Options.m_bOtherUserWorkspace)
+						{
+							NPerforce::CPerforceClient::CClient Spec;
+							Spec.m_Owner = "other";
+							Spec.m_Root = OtherRoot;
+							Spec.m_Host = Host;
+							Spec.m_Description = "Another user's workspace.";
+							Spec.m_Options = {"allwrite", "clobber", "nocompress", "unlocked", "nomodtime", "rmdir"};
+							Spec.m_Stream = "//Streams/Dev";
+							Client.f_SetClient("OtherDev", Spec);
+						}
+
+						return Client.f_GetHeadChangelist("//Streams/Dev/...");
 					}
 					% "Failed to create the workspaces"
 				)
@@ -145,39 +217,103 @@ namespace NMib::NTool
 
 			Run.m_Port = Port;
 			_Repo.f_SetPerforceEnvironment();
-			if (_bSettingsInConfigFile)
-				CFile::fs_WriteStringToFile(_Repo.m_Root / ".p4config", "P4PORT={}\nP4USER={}\n"_f << Port << _User, false);
-			else
+			_Repo.m_Environment["P4CONFIG"] = _Options.m_ConfigFileName;
+			switch (_Options.m_Settings)
 			{
+			case EPerforceSettings::mc_Environment:
 				_Repo.m_Environment["P4PORT"] = Port;
-				_Repo.m_Environment["P4USER"] = _User;
+				_Repo.m_Environment["P4USER"] = _Options.m_User;
+				_Repo.m_Environment["P4CLIENT"] = "MainWork";
+				break;
+			case EPerforceSettings::mc_ConfigFile:
+				CFile::fs_WriteStringToFile(_Repo.m_Root / _Options.m_ConfigFileName, "P4PORT={}\nP4USER={}\n"_f << Port << _Options.m_User, false);
+				_Repo.m_Environment["P4CLIENT"] = "MainWork";
+				break;
+			case EPerforceSettings::mc_ConfigFileOnly:
+				CFile::fs_WriteStringToFile(_Repo.m_Root / _Options.m_ConfigFileName, "P4PORT={}\nP4USER={}\nP4CLIENT=MainWork\n"_f << Port << _Options.m_User, false);
+				break;
+			case EPerforceSettings::mc_NoWorkspace:
+				CFile::fs_WriteStringToFile(_Repo.m_Root / _Options.m_ConfigFileName, "P4PORT={}\nP4USER={}\n"_f << Port << _Options.m_User, false);
+				break;
 			}
-			_Repo.m_Environment["P4CLIENT"] = "MainWork";
+			if (_Options.m_bConfigUnset)
+				_Repo.m_Environment.f_Remove("P4CONFIG");
 			_Repo.m_Environment["P4HOST"] = Host;
 			_Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
-			_Repo.m_Environment["MTool_AskUser"] = _Answer;
+			if (_Options.m_AskUser)
+				_Repo.m_Environment["MTool_AskUser"] = _Options.m_AskUser;
 
-			Run.m_Result = co_await _Repo.f_Tool({"PerforceMerge", "Stream=//Streams/Main", "Direction=Child"});
+			TCVector<CStr> Params = {"PerforceMerge", "Stream=//Streams/Main", "Direction=Child"};
+			Params.f_Insert(_Options.m_Params);
+			if (_Options.m_bStdIn)
+				Run.m_Result = co_await _Repo.f_ToolWithStdIn(Params, _Options.m_StdIn);
+			else if (_Options.m_bStdInFromFile)
+				Run.m_Result = co_await fg_RunToolWithStdInFromEmptyFile(_Repo, Params);
+			else
+				Run.m_Result = co_await _Repo.f_Tool(Params);
 
-			auto [Unresolved, DevHeadAfter] = co_await
+			auto [bDevWorkspaceExists, Unresolved, Opened, OtherOpened, DevHeadAfter, Workspaces] = co_await
 				(
-					g_Dispatch(fg_BlockingActor()) / [DevConnection]() -> TCTuple<TCVector<CStr>, int64>
+					g_Dispatch(fg_BlockingActor()) / [Connection, DevConnection, Options = _Options]() -> TCTuple<bool, TCVector<CStr>, TCVector<CStr>, TCVector<CStr>, int64, TCVector<CStr>>
 					{
-						CPerforceClientThrow Client(DevConnection);
+						CPerforceClientThrow Client(Connection);
 						Client.f_Login(CStr());
 
-						return {Client.f_GetFileStatClientFiles({"-Ru", "//Streams/Dev/..."}), Client.f_GetHeadChangelist("//Streams/Dev/...")};
+						int64 DevHeadAfter = Client.f_GetHeadChangelist("//Streams/Dev/...");
+						TCVector<CStr> OtherOpened;
+						if (Options.m_bOtherUserWorkspace)
+							OtherOpened = Client.f_GetOpened(CStr(), "OtherDev");
+
+						TCVector<CStr> Workspaces = fg_GetWorkspaces(Client);
+
+						if (Client.f_GetClients(DevConnection.m_Client).f_IsEmpty())
+							return {false, {}, {}, OtherOpened, DevHeadAfter, Workspaces};
+
+						CPerforceClientThrow DevClient(DevConnection);
+						DevClient.f_Login(CStr());
+
+						return
+							{
+								true
+								, DevClient.f_GetFileStatClientFiles({"-Ru", "//Streams/Dev/..."})
+								, DevClient.f_GetOpened(CStr(), DevConnection.m_Client)
+								, OtherOpened
+								, DevHeadAfter
+								, Workspaces
+							}
+						;
 					}
 					% "Failed to read the state of the destination workspace"
 				)
 			;
 
+			Run.m_bDevWorkspaceExists = bDevWorkspaceExists;
 			Run.m_Unresolved = fg_Move(Unresolved);
+			Run.m_Opened = fg_Move(Opened);
+			Run.m_OtherOpened = fg_Move(OtherOpened);
 			Run.m_bSubmitted = DevHeadAfter != DevHead;
+			Run.m_Workspaces = fg_Move(Workspaces);
 			for (auto &pName : {"Both.txt", "Clash.txt", "Theirs.txt"})
-				Run.m_Contents[pName] = CFile::fs_ReadStringFromFile(Run.m_DevRoot / pName, true);
+			{
+				if (CFile::fs_FileExists(Run.m_DevRoot / pName))
+					Run.m_Contents[pName] = CFile::fs_ReadStringFromFile(Run.m_DevRoot / pName, true);
+			}
 
 			co_return fg_Move(Run);
+		}
+
+		void fg_CheckMergedNotSubmitted(CPerforceMergeRun const &_Run, CStr const &_Output)
+		{
+			using namespace NPerforce;
+
+			DMibExpect(_Run.m_Result.m_ExitCode, ==, 0u);
+			DMibExpectFalse(_Run.m_bSubmitted);
+			DMibExpect(_Run.m_Unresolved, ==, (TCVector<CStr>{_Run.m_DevRoot / "Both.txt", _Run.m_DevRoot / "Clash.txt"}));
+			DMibExpect(_Run.m_Contents.f_FindEqual("Both.txt") ? *_Run.m_Contents.f_FindEqual("Both.txt") : CStr(), ==, CPerforceTestServer::fs_WorkspaceText("1 dev\n2\n3\n4\n5\n"));
+			DMibExpect(_Run.m_Contents.f_FindEqual("Theirs.txt") ? *_Run.m_Contents.f_FindEqual("Theirs.txt") : CStr(), ==, CPerforceTestServer::fs_WorkspaceText("a\nb\nc main\n"));
+			DMibExpect(_Output.f_Find(_Run.m_DevRoot / "Both.txt"), >=, 0);
+			DMibExpect(_Output.f_Find(_Run.m_DevRoot / "Clash.txt"), >=, 0);
+			DMibExpect(_Output.f_Find(CStr("p4 -p '{}' -u tester -H PerforceTestServer -c {} resolve -c "_f << _Run.m_Port << _Run.m_DevWorkspace)), >=, 0);
 		}
 
 		struct CPerforceUnshelveRun
@@ -361,6 +497,138 @@ namespace NMib::NTool
 
 			co_return fg_Move(Run);
 		}
+
+		struct CPerforceCreateStreamRun
+		{
+			CProcessLaunchActor::CSimpleLaunchResult m_Result;
+			bool m_bStreamExists = false;
+			bool m_bPopulated = false;
+		};
+
+		auto fg_RunPerforceCreateStream(CRepositoryFixture &_Repo) -> TCUnsafeFuture<CPerforceCreateStreamRun>
+		{
+			using namespace NPerforce;
+			using CPerforceFile = CPerforceTestServer::CFile;
+
+			CPerforceCreateStreamRun Run;
+
+			TCActor<CPerforceTestServer> Server = fg_Construct<CPerforceTestServer>();
+			co_await Server(&CPerforceTestServer::f_Start, _Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&CPerforceTestServer::f_GetPort);
+			co_await Server(&CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server(&CPerforceTestServer::f_SubmitFiles, CStr("//Streams/Main"), TCVector<CPerforceFile>{{"File.txt", "1\n"}}, CStr("Add the file"));
+			co_await Server(&CPerforceTestServer::f_CreateClient, CStr("MainWork"), CStr("//Streams/Main"), _Repo.m_Root / "Main");
+
+			auto Connection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, CStr());
+
+			_Repo.f_SetPerforceEnvironment();
+			_Repo.m_Environment["P4PORT"] = Port;
+			_Repo.m_Environment["P4USER"] = "tester";
+			_Repo.m_Environment["P4CLIENT"] = "MainWork";
+			_Repo.m_Environment["P4HOST"] = Connection.m_Host;
+			_Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+
+			Run.m_Result = co_await _Repo.f_ToolWithStdIn({"PerforceCreateStream", "Stream=//Streams/Main", "Type=Normal", "NewStreamName=Feature", "Quite=true"}, "");
+
+			auto [bStreamExists, bPopulated] = co_await
+				(
+					g_Dispatch(fg_BlockingActor()) / [Connection]() -> TCTuple<bool, bool>
+					{
+						CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+
+						bool bStreamExists = Client.f_StreamExists("//Streams/Feature");
+						return {bStreamExists, bStreamExists && Client.f_FileExistsInDepot("//Streams/Feature/File.txt")};
+					}
+					% "Failed to read the created stream"
+				)
+			;
+
+			Run.m_bStreamExists = bStreamExists;
+			Run.m_bPopulated = bPopulated;
+
+			co_return fg_Move(Run);
+		}
+
+		struct CPerforceSwitchRun
+		{
+			CProcessLaunchActor::CSimpleLaunchResult m_Result;
+			CStr m_Root;
+			CStr m_Stream;
+			TCMap<CStr, CStr> m_Contents;
+		};
+
+		auto fg_RunPerforceSwitchWorkspaceTaskStream(CRepositoryFixture &_Repo) -> TCUnsafeFuture<CPerforceSwitchRun>
+		{
+			using namespace NPerforce;
+			using CPerforceFile = CPerforceTestServer::CFile;
+
+			CPerforceSwitchRun Run;
+			Run.m_Root = _Repo.m_Root / "Work";
+			CStr Host = "PerforceTestServer";
+
+			TCActor<CPerforceTestServer> Server = fg_Construct<CPerforceTestServer>();
+			co_await Server(&CPerforceTestServer::f_Start, _Repo.m_Root / "Perforce", CStr("tester"));
+			auto ServerCleanup = co_await fg_AsyncDestroy(Server);
+			CStr Port = co_await Server(&CPerforceTestServer::f_GetPort);
+			co_await Server(&CPerforceTestServer::f_CreateStreamDepot, CStr("Streams"));
+			co_await Server(&CPerforceTestServer::f_CreateMainlineStream, CStr("//Streams/Main"));
+			co_await Server
+				(
+					&CPerforceTestServer::f_SubmitFiles
+					, CStr("//Streams/Main")
+					, TCVector<CPerforceFile>{{"A.txt", "a\n"}, {"B.txt", "b\n"}, {"C.txt", "c\n"}}
+					, CStr("Add the files")
+				)
+			;
+
+			auto Connection = co_await Server(&CPerforceTestServer::f_GetConnectionInfo, CStr());
+			co_await
+				(
+					g_Dispatch(fg_BlockingActor())
+					/ [Connection, Host, Root = Run.m_Root]
+					{
+						CPerforceClientThrow Client(Connection);
+						Client.f_Login(CStr());
+
+						NPerforce::CPerforceClient::CStream Spec;
+						Spec.m_Name = "Task";
+						Spec.m_Parent = "//Streams/Main";
+						Spec.m_Type = "task";
+						Spec.m_Description = "Created by the test.";
+						Spec.m_Options = {"allsubmit", "unlocked", "toparent", "fromparent", "mergedown"};
+						Spec.m_Paths = {"share ..."};
+						Client.f_SetStream("//Streams/Task", Spec);
+
+						fg_CreateWorkspace(Client, "TaskWork", "//Streams/Task", Root, Host);
+					}
+					% "Failed to create the task stream and its workspace"
+				)
+			;
+
+			_Repo.f_SetPerforceEnvironment();
+			_Repo.m_Environment["P4PORT"] = Port;
+			_Repo.m_Environment["P4USER"] = "tester";
+			_Repo.m_Environment["P4CLIENT"] = "TaskWork";
+			_Repo.m_Environment["P4HOST"] = Host;
+			_Repo.m_Environment["P4TICKETS"] = Connection.m_TicketFile;
+
+			Run.m_Result = co_await fg_RunToolWithStdInFromEmptyFile(_Repo, {"PerforceSwitchWorkspaceTaskStream", "Stream=//Streams/Main"});
+
+			auto ClientSpec = co_await Server(&CPerforceTestServer::f_GetClientSpec, CStr("TaskWork"));
+			if (auto pStream = ClientSpec.f_GetMember("Stream"))
+				Run.m_Stream = pStream->f_AsString();
+
+			for (auto &pName : {"A.txt", "B.txt", "C.txt"})
+			{
+				if (CFile::fs_FileExists(Run.m_Root / pName))
+					Run.m_Contents[pName] = CFile::fs_ReadStringFromFile(Run.m_Root / pName, true);
+			}
+
+			co_return fg_Move(Run);
+		}
 	}
 
 	struct CPerforceMerge_Tests : CTest
@@ -386,7 +654,12 @@ namespace NMib::NTool
 
 				// Quotes and dollar signs in the user and client names exercise Bash quoting. Perforce client names cannot
 				// contain whitespace.
-				auto Run = co_await fg_RunPerforceMerge(Repo, "Y", "Dev$Work's", "Merge$User's", true);
+				CPerforceMergeOptions Options;
+				Options.m_DevWorkspace = "Dev$Work's";
+				Options.m_User = "Merge$User's";
+				Options.m_Settings = EPerforceSettings::mc_ConfigFile;
+				Options.m_Params = {"Confirm=yes"};
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
 				CStr Output = Run.m_Result.f_GetCombinedOut();
 				if (Run.m_Result.m_ExitCode == 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
 					DMibConOut("PerforceMerge output:\n{}\n", Output);
@@ -397,6 +670,7 @@ namespace NMib::NTool
 				DMibExpect(Run.m_Contents["Both.txt"], ==, NPerforce::CPerforceTestServer::fs_WorkspaceText("1 dev\n2\n3\n4\n5\n"));
 				DMibExpect(Run.m_Contents["Clash.txt"], ==, NPerforce::CPerforceTestServer::fs_WorkspaceText("1\n2 dev\n3\n"));
 				DMibExpect(Run.m_Contents["Theirs.txt"], ==, NPerforce::CPerforceTestServer::fs_WorkspaceText("a\nb\nc main\n"));
+				DMibExpect(Output.f_Find("Confirm=Yes"), >=, 0);
 				DMibExpect(Output.f_Find(Run.m_DevRoot / "Both.txt"), >=, 0);
 				DMibExpect(Output.f_Find(Run.m_DevRoot / "Clash.txt"), >=, 0);
 				DMibExpect(Output.f_Find(Run.m_DevRoot / "Theirs.txt"), <, 0);
@@ -412,19 +686,271 @@ namespace NMib::NTool
 				CRepositoryFixture Repo;
 				co_await Repo.f_Init();
 
-				auto Run = co_await fg_RunPerforceMerge(Repo, "NoSubmit", "DevWork", "tester", false);
+				CPerforceMergeOptions Options;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
 				CStr Output = Run.m_Result.f_GetCombinedOut();
 				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
 					DMibConOut("PerforceMerge output:\n{}\n", Output);
 
-				DMibExpect(Run.m_Result.m_ExitCode, ==, 0u);
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find("Confirm=NoSubmit"), >=, 0);
+
+				co_return {};
+			};
+
+			DMibTestCategory("EmptyConfirm") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Params = {"Confirm="};
+				Options.m_bStdIn = true;
+				Options.m_StdIn = "NoSubmit\n";
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode == 0 || Output.f_Find("Set Confirm to") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				DMibExpect(Run.m_Result.m_ExitCode, !=, 0u);
+				DMibExpect(Output.f_Find("Set Confirm to Yes, No or NoSubmit."), >=, 0);
 				DMibExpectFalse(Run.m_bSubmitted);
-				DMibExpect(Run.m_Unresolved, ==, (TCVector<CStr>{Run.m_DevRoot / "Both.txt", Run.m_DevRoot / "Clash.txt"}));
-				DMibExpect(Run.m_Contents["Both.txt"], ==, NPerforce::CPerforceTestServer::fs_WorkspaceText("1 dev\n2\n3\n4\n5\n"));
-				DMibExpect(Run.m_Contents["Theirs.txt"], ==, NPerforce::CPerforceTestServer::fs_WorkspaceText("a\nb\nc main\n"));
-				DMibExpect(Output.f_Find(Run.m_DevRoot / "Both.txt"), >=, 0);
-				DMibExpect(Output.f_Find(Run.m_DevRoot / "Clash.txt"), >=, 0);
-				DMibExpect(Output.f_Find(CStr("p4 -p '{}' -u tester -H PerforceTestServer -c DevWork resolve -c "_f << Run.m_Port)), >=, 0);
+				DMibExpect(Run.m_Opened, ==, TCVector<CStr>());
+
+				co_return {};
+			};
+
+			DMibTestCategory("AskUserEnvironment") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_AskUser = "NoSubmit";
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+
+				co_return {};
+			};
+
+			co_return {};
+		};
+
+		DMibTestSuite("PerforceMergeSettings") -> TCFuture<void>
+		{
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the Perforce merge tests: p4d was not found in PATH");
+				co_return {};
+			}
+
+			DMibTestCategory("ConfigFileOnly") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_DevWorkspace = "";
+				Options.m_Settings = EPerforceSettings::mc_ConfigFileOnly;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				DMibExpectTrue(Run.m_bDevWorkspaceExists);
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find(CStr("P4PORT={}\n"_f << Run.m_Port)), >=, 0);
+				DMibExpect(Output.f_Find("P4USER=tester\n"), >=, 0);
+				DMibExpect(Output.f_Find("P4CLIENT=MainWork\n"), >=, 0);
+
+				co_return {};
+			};
+
+			DMibTestCategory("ConfigUnset") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Settings = EPerforceSettings::mc_ConfigFileOnly;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				Options.m_bConfigUnset = true;
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find("P4CLIENT=MainWork\n"), >=, 0);
+#ifndef DPlatformFamily_Windows
+				// On Windows, the client saves P4CONFIG in HKCU\Software\Perforce\Environment, outside the fixture.
+				DMibExpect(Output.f_Find("Setting P4CONFIG to .p4config"), >=, 0);
+				CStr EnviroFile = Repo.m_Root / "p4enviro";
+				CStr Enviro = CFile::fs_FileExists(EnviroFile) ? CFile::fs_ReadStringFromFile(EnviroFile, true) : CStr();
+				DMibExpect(Enviro.f_Find("P4CONFIG=.p4config\n"), >=, 0);
+#endif
+
+				co_return {};
+			};
+
+			DMibTestCategory("ConfigInEnvironment") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Settings = EPerforceSettings::mc_ConfigFileOnly;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				Options.m_ConfigFileName = "project.p4config";
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find("P4CLIENT=MainWork\n"), >=, 0);
+				DMibExpect(Output.f_Find("Setting P4CONFIG"), <, 0);
+
+				co_return {};
+			};
+
+			DMibTestCategory("ConfigEmptyInEnvironment") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				Options.m_ConfigFileName = "";
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find("Setting P4CONFIG"), <, 0);
+
+				co_return {};
+			};
+
+			DMibTestCategory("OtherUserWorkspace") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Settings = EPerforceSettings::mc_ConfigFile;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				Options.m_bOtherUserWorkspace = true;
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Run.m_OtherOpened, ==, TCVector<CStr>());
+
+				co_return {};
+			};
+
+			DMibTestCategory("NoWorkspaceInEffect") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_DevWorkspace = "";
+				Options.m_Settings = EPerforceSettings::mc_NoWorkspace;
+				Options.m_Params = {"Confirm=NoSubmit"};
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				CStr Error = "There is no Perforce workspace named";
+				if (Run.m_Result.m_ExitCode == 0 || Output.f_Find(Error) < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				DMibExpect(Run.m_Result.m_ExitCode, !=, 0u);
+				DMibExpect(Output.f_Find(Error), >=, 0);
+				DMibExpect(Output.f_Find("Choose the workspace with P4CLIENT"), >=, 0);
+				DMibExpect(Output.f_Find("Are you sure you want to do the merge?"), <, 0);
+				DMibExpect(Output.f_Find("Confirm=NoSubmit"), <, 0);
+				DMibExpectFalse(Run.m_bSubmitted);
+				DMibExpect(Run.m_Workspaces, ==, TCVector<CStr>{"MainWork"});
+
+				co_return {};
+			};
+
+			co_return {};
+		};
+
+		DMibTestSuite("PerforceMergeStandardInput") -> TCFuture<void>
+		{
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the Perforce merge tests: p4d was not found in PATH");
+				co_return {};
+			}
+
+			DMibTestCategory("NoAnswer") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_bStdIn = true;
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				CStr ConfirmHint = "Confirm=No to stop after the test merge or Confirm=NoSubmit to leave changes open.";
+				if (Run.m_Result.m_ExitCode == 0 || Output.f_Find(ConfirmHint) < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				DMibExpect(Run.m_Result.m_ExitCode, !=, 0u);
+				DMibExpect(Output.f_Find(ConfirmHint), >=, 0);
+				DMibExpectFalse(Run.m_bSubmitted);
+				DMibExpect(Run.m_Opened, ==, TCVector<CStr>());
+
+				co_return {};
+			};
+
+			// The only eligible child is selected automatically. Confirm=NoSubmit bypasses the Windows reader, which rejects redirected files.
+			DMibTestCategory("AnswersAsOptions") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_Params = {"Child=0", "Confirm=NoSubmit"};
+				Options.m_bStdInFromFile = true;
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
+				DMibExpect(Output.f_Find("Confirm=NoSubmit"), >=, 0);
+
+				co_return {};
+			};
+
+			DMibTestCategory("PipedAnswer") -> TCFuture<void>
+			{
+				CRepositoryFixture Repo;
+				co_await Repo.f_Init();
+
+				CPerforceMergeOptions Options;
+				Options.m_bStdIn = true;
+				Options.m_StdIn = "NoSubmit\n";
+				auto Run = co_await fg_RunPerforceMerge(Repo, fg_Move(Options));
+				CStr Output = Run.m_Result.f_GetCombinedOut();
+				if (Run.m_Result.m_ExitCode != 0 || Output.f_Find(Run.m_DevRoot / "Both.txt") < 0)
+					DMibConOut("PerforceMerge output:\n{}\n", Output);
+
+				fg_CheckMergedNotSubmitted(Run, Output);
 
 				co_return {};
 			};
@@ -478,6 +1004,69 @@ namespace NMib::NTool
 
 			DMibExpect(Run.m_Result.m_ExitCode, ==, 0u);
 			DMibExpectTrue(Run.m_Pending.f_IsEmpty());
+
+			co_return {};
+		};
+
+		DMibTestSuite("PerforceCreateStream") -> TCFuture<void>
+		{
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the Perforce create stream tests: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			auto Run = co_await fg_RunPerforceCreateStream(Repo);
+			CStr Output = Run.m_Result.f_GetCombinedOut();
+			if (Run.m_Result.m_ExitCode != 0 || !Run.m_bPopulated)
+				DMibConOut("PerforceCreateStream output:\n{}\n", Output);
+
+			DMibExpect(Run.m_Result.m_ExitCode, ==, 0u);
+			DMibExpectTrue(Run.m_bStreamExists);
+			DMibExpectTrue(Run.m_bPopulated);
+
+			co_return {};
+		};
+
+		// The switch must finish syncing when redirected stdin supplies no abort input.
+		DMibTestSuite("PerforceSwitchWorkspaceTaskStream") -> TCFuture<void>
+		{
+			if (NPerforce::CPerforceTestServer::fs_FindServerExecutable().f_IsEmpty())
+			{
+				DMibConOut("{}\n", "Skipping the Perforce switch tests: p4d was not found in PATH");
+				co_return {};
+			}
+
+			CRepositoryFixture Repo;
+			co_await Repo.f_Init();
+
+			auto Run = co_await fg_RunPerforceSwitchWorkspaceTaskStream(Repo);
+			CStr Output = Run.m_Result.f_GetCombinedOut();
+			if (Run.m_Result.m_ExitCode != 0 || Run.m_Contents.f_GetLen() != 3)
+				DMibConOut("PerforceSwitchWorkspaceTaskStream output:\n{}\n", Output);
+
+			using NPerforce::CPerforceTestServer;
+
+			DMibExpect(Run.m_Result.m_ExitCode, ==, 0u);
+			DMibExpect(Run.m_Stream, ==, "//Streams/Main");
+			DMibExpect
+				(
+					Run.m_Contents
+					, ==
+					,
+					(
+						TCMap<CStr, CStr>
+						{
+							{"A.txt", CPerforceTestServer::fs_WorkspaceText("a\n")}
+							, {"B.txt", CPerforceTestServer::fs_WorkspaceText("b\n")}
+							, {"C.txt", CPerforceTestServer::fs_WorkspaceText("c\n")}
+						}
+					)
+				)
+			;
 
 			co_return {};
 		};

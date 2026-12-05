@@ -75,7 +75,9 @@ bool fg_Confirm(CStr const &_Text)
 	return Reply.f_CmpNoCase("Y") == 0 || Reply.f_CmpNoCase("yes") == 0;
 }
 
-CStr fg_AskUser(CBlockingStdInReader &_StdIn, CStr const &_Text)
+// Open _StdIn only when reading an answer. The Windows reader cannot open redirected files.
+// _NoAnswerHint gives the command-line option to use if reading fails.
+CStr fg_AskUser(TCLazyInit<CBlockingStdInReader> &_StdIn, CStr const &_Text, CStr const &_NoAnswerHint)
 {
 	NSys::fg_ConsoleOutputFlush();
 	NSys::fg_Thread_Sleep(0.2f); // Allow stdout to flush before error output so order is preserved
@@ -91,7 +93,17 @@ CStr fg_AskUser(CBlockingStdInReader &_StdIn, CStr const &_Text)
 	if (!Value.f_IsEmpty())
 		return Value;
 
-	return _StdIn.f_ReadLine().f_Trim(ToTrim);
+	try
+	{
+		return _StdIn->f_ReadLine().f_Trim(ToTrim);
+	}
+	catch (CException const &_Exception)
+	{
+		if (_NoAnswerHint.f_IsEmpty())
+			throw;
+
+		DError("Could not read an answer from standard input ({}). {}"_f << _Exception.f_GetErrorStr() << _NoAnswerHint);
+	}
 }
 
 // P4V supplies its selected connection in P4PORT, P4USER and P4CLIENT. Perforce settings supply any missing values.

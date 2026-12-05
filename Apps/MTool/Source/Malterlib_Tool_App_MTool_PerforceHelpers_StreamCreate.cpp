@@ -25,7 +25,7 @@ struct CTool_PerforceCreateStream : public CTool2
 		(
 			CPerforceFunctions *_pFunctions
 			, CPerforce_TemporaryStreamSwitcher &_StreamSwitcher
-			, CBlockingStdInReader &_Reader
+			, TCLazyInit<CBlockingStdInReader> &_Reader
 			, CStr const &_StreamName
 			, CStr const &_StreamParent
 			, bool _bTaskStream
@@ -70,7 +70,7 @@ auto CTool_PerforceCreateStream::f_CreateStreams
 	(
 		CPerforceFunctions *_pFunctions
 		, CPerforce_TemporaryStreamSwitcher &_StreamSwitcher
-		, CBlockingStdInReader &_Reader
+		, TCLazyInit<CBlockingStdInReader> &_Reader
 		, CStr const &_StreamName
 		, CStr const &_StreamParent
 		, bool _bTaskStream
@@ -683,7 +683,7 @@ aint CTool_PerforceCreateStream::f_Run(TCVector<CStr> const &_Files, TCMap<CStr,
 	DConOut("\t{}{\n}", ParentStreamName);
 	DConOut("\t//{}/{}{\n}", CPerforceFunctions::fs_GetDepot(ParentStreamName), ParentStream.m_Name);
 
-	CBlockingStdInReader StdInReader;
+	TCLazyInit<CBlockingStdInReader> StdInReader;
 
 	CStr StreamName;
 
@@ -755,12 +755,12 @@ DMibRuntimeClass(CTool, CTool_PerforceCreateStream);
 
 struct CTool_PerforceDeleteStream : public CTool2
 {
-	void f_DeleteStreams(CPerforceClientThrow &_Client, CBlockingStdInReader &_Reader, CStr const &_StreamName, bool _bTaskStream, bool _bForceObliterate);
+	void f_DeleteStreams(CPerforceClientThrow &_Client, TCLazyInit<CBlockingStdInReader> &_Reader, CStr const &_StreamName, bool _bTaskStream, bool _bForceObliterate);
 	void f_DetectPendingMerges(CPerforce_TemporaryStreamSwitcher &_StreamSwitcher, TCUniquePointer<CPerforceClientThrow> &_pClient, CStr const &_Stream);
 	virtual aint f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> const &_Params) override;
 };
 
-void CTool_PerforceDeleteStream::f_DeleteStreams(CPerforceClientThrow &_Client, CBlockingStdInReader &_Reader, CStr const &_StreamName, bool _bTaskStream, bool _bForceObliterate)
+void CTool_PerforceDeleteStream::f_DeleteStreams(CPerforceClientThrow &_Client, TCLazyInit<CBlockingStdInReader> &_Reader, CStr const &_StreamName, bool _bTaskStream, bool _bForceObliterate)
 {
 	CPerforceClient::CStream Stream = _Client.f_GetStream(_StreamName);
 
@@ -959,7 +959,7 @@ aint CTool_PerforceDeleteStream::f_Run(TCVector<CStr> const &_Files, TCMap<CStr,
 
 	bool bForceObliterate = f_GetOption(_Params, "ForceObliterate", "").f_Trim() == "true";
 
-	CBlockingStdInReader StdInReader;
+	TCLazyInit<CBlockingStdInReader> StdInReader;
 
 	TCUniquePointer<CPerforceClientThrow> pClient = fg_PerforceConnect();
 

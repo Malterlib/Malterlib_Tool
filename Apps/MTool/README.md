@@ -636,3 +636,32 @@ that runs the command, also when mib runs its safe copy on Windows, unless
 `--mtool` names another, which has to be called `MTool` or `MTool_<Name>` so
 that a later install recognises its tools. Restart P4V, or reopen Tools > Manage
 Custom Tools, to see the change.
+
+Run the helpers from a shell with the same options P4V passes. Here, `Child=0` answers the
+destination prompt with the first listed stream.
+
+```sh
+MTool PerforceMerge Stream=//Depot/Main Direction=Child Child=0 Confirm=NoSubmit
+```
+
+The helpers use `P4PORT` and `P4USER` from the environment, then resolve missing values through
+Perforce config files and saved settings. When the environment leaves `P4CONFIG`
+unset, the helpers read `.p4config` immediately and save that name in the Perforce settings if
+needed. A `P4CONFIG` value in the environment selects the file name. An empty value disables the
+search.
+
+The helpers print the server, user and workspace they use. The workspace must exist.
+`PerforceSubmitInStream` takes its workspace from the required `Workspace=` argument. The other
+helpers use `P4CLIENT` from the environment, a Perforce config file, or `p4 set`. `PerforceMerge`
+looks for a destination workspace for the same user and host and can create one when needed.
+
+With `Direction=Child` or `Direction=Sibling`, the tool chooses a single eligible destination
+automatically. When it lists several, use `Child=<number>` to select one or `Child=a` to select
+all. The merge stops if there are no eligible destinations or if standard input ends without
+an answer.
+
+- `Confirm=Yes` resolves and submits each destination changelist in turn. If one needs manual
+  resolution, the merge stops there. Earlier changelists may already have been submitted.
+- `Confirm=No` stops after the test merge, which can create or switch a destination workspace
+  and sync files.
+- `Confirm=NoSubmit` performs the merge and leaves the resulting changelists open for review.
