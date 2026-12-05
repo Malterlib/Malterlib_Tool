@@ -126,6 +126,16 @@ void CTool_Malterlib::f_Register_SharedOptions(CDistributedAppCommandLineSpecifi
 					"   leave:   Leave removed repositories on disk\r"
 					"   delete:  Delete removed repositories from disk (WARNING repository and all unpushed history will be deleted permanently)\r"
 				}
+				, "ReconcileCheckout?"_o=
+				{
+					"Names"_o= _o["--reconcile-checkout"]
+					, "Default"_o= ""
+					, "Description"_o= "Authorize branch switches that mib refuses after a manual checkout or on a detached HEAD.\n"
+					"Format: Wildcard:Action[,Wildcard:Action]...\n"
+					"Valid actions\r"
+					"@Indent=12\r"
+					"   switch:  Switch to the expected branch. Stashes use the branch being left or detached-<Commit>.\r"
+				}
 				, "IgnoreLeave?"_o=
 				{
 					"Names"_o= _o["--ignore-leave"]
