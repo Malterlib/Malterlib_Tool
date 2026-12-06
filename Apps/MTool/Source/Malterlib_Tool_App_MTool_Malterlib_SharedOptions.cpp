@@ -153,9 +153,10 @@ void CTool_Malterlib::f_Register_SharedOptions(CDistributedAppCommandLineSpecifi
 				, "ReconcileNoOptions?"_o=
 				{
 					"Names"_o= _o["--reconcile-no-options"]
-					, "Default"_o= false
+					, "Default"_o= fg_GetSys()->f_GetEnvironmentVariable("Malterlib_ReconcileNoOptions", "false") == "true"
 					, "Hidden"_o= true
-					, "Description"_o= "[INTERNAL] Used internally when relaunching to force reconcile options to be ignored.\n"
+					, "Description"_o= "[INTERNAL] Ignore reconcile options for this run. mib.sh passes this option when relaunching after MTool exits with code 4. "
+					"Defaults to true when Malterlib_ReconcileNoOptions=true, which mib sets on a bootstrap retry unless --reconcile-force is given.\n"
 				}
 				, "Stash?"_o=
 				{

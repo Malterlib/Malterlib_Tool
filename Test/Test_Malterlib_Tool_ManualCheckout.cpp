@@ -156,6 +156,14 @@ namespace NMib::NTool
 				CFile::fs_WriteStringToFile(RepoA / "Initial.txt", "Changed\n", false);
 				CStr Short = co_await Checkout.f_GitIn(RepoA, {"rev-parse", "--short", "HEAD"});
 
+				// Bootstrap retries discard reconciliation approvals for the previous repository state.
+				Repo.m_Environment["Malterlib_ReconcileNoOptions"] = "true";
+				auto NoOptions = co_await Checkout.f_Mib({"update-repos", "--reconcile-checkout=Repos/A:switch"});
+				Repo.m_Environment.f_Remove("Malterlib_ReconcileNoOptions");
+				DMibExpect(NoOptions.m_ExitCode, !=, 0);
+				DMibExpect(NoOptions.f_GetCombinedOut().f_Find("refused"), >=, 0);
+				DMibExpect(co_await Checkout.f_GitIn(RepoA, {"rev-parse", "--abbrev-ref", "HEAD"}), ==, "HEAD");
+
 				CStr Output = co_await Checkout.f_MibSucceeds({"update-repos", "--reconcile-checkout=Repos/A:switch"});
 				DMibExpect(Output.f_Find(DetachedCommit), >=, 0);
 				DMibExpect(co_await Checkout.f_GitIn(RepoA, {"rev-parse", "--abbrev-ref", "HEAD"}), ==, "main");
@@ -318,7 +326,10 @@ namespace NMib::NTool
 				co_await Checkout.f_GitIn(Repo.m_Path, {"checkout", "-q", "main"});
 
 				Repo.m_Environment["MalterlibRepositoryHardReset"] = "true";
+				// Bootstrap retries still honor an explicit hard reset.
+				Repo.m_Environment["Malterlib_ReconcileNoOptions"] = "true";
 				auto Result = co_await Checkout.f_Mib({"update-repos"});
+				Repo.m_Environment.f_Remove("Malterlib_ReconcileNoOptions");
 
 				co_await Checkout.f_GitIn(Repo.m_Path, {"checkout", "-q", "--detach"});
 				auto DetachedRoot = co_await Checkout.f_Mib({"update-repos"});
