@@ -172,6 +172,121 @@ namespace NMib::NTool
 				DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system because file changed"), >=, 0)(Result.f_GetCombinedOut());
 				DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Resolved.txt", true), ==, Second);
 
+				{
+					// Pointer in MTool's working directory points to Second.
+					DMibTestPath("Relative");
+					CFile::fs_CreateSymbolicLink(First, Repo.m_Path / "Pointer", EFileAttrib_Directory, ESymbolicLinkFlag_None);
+					Repo.f_Write
+						(
+							"Test.MBuildSystem"
+							, Repository
+							+ "%GenerateFile \"Resolved\"\n{\n\tGenerateFile\n\t{\n\t\tName `@(BuildSystemOutputDir)/Resolved.txt`\n"
+							"\t\tContents \"Pointer\"->ResolveSymbolicLink()\n\t}\n}\n"
+						)
+					;
+					{
+						auto Result = co_await fGenerate(OutputDirectory);
+						DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+						DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Resolved.txt", true), ==, First);
+					}
+					{
+						DMibTestPath("Unchanged");
+						auto Result = co_await fGenerate(OutputDirectory);
+						DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+						DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system"), <, 0)(Result.f_GetCombinedOut());
+					}
+				}
+
+				co_return {};
+			};
+
+			// Use the same names with different contents or types in MTool's working directory.
+			DMibTestCategory("RelativePaths") -> TCFuture<void>
+			{
+				CStr OutputDirectory = Repo.m_Root / "relative";
+				Repo.f_Write("Relative.txt", "Relative");
+				CFile::fs_WriteStringToFile(Repo.m_Root / "Relative.txt", "Current directory", false);
+				CFile::fs_CreateDirectory(Repo.m_Path / "Directory");
+				CFile::fs_WriteStringToFile(Repo.m_Root / "Directory", "Current directory", false);
+
+				Repo.f_Write
+					(
+						"Test.MBuildSystem"
+						, Repository
+						+ "%GenerateFile \"Relative\"\n{\n\tGenerateFile\n\t{\n\t\tName `@(BuildSystemOutputDir)/Relative.txt`\n"
+						"\t\tContents `@(ReadFile(\"Relative.txt\")) @(\"Directory\"->DirectoryExists()->ToString()) @(\"Directory\"->FileExists()->ToString())`\n\t}\n}\n"
+					)
+				;
+				{
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Relative.txt", true), ==, "Relative true false");
+				}
+				{
+					DMibTestPath("Unchanged");
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system"), <, 0)(Result.f_GetCombinedOut());
+				}
+				{
+					DMibTestPath("Changed");
+					Repo.f_Write("Relative.txt", "Changed");
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Relative.txt", true), ==, "Changed true false");
+				}
+				{
+					DMibTestPath("ExecuteCommand");
+					Repo.f_Write
+						(
+							"Test.MBuildSystem"
+							, Repository
+							+ "%GenerateFile \"Relative\"\n{\n\tGenerateFile\n\t{\n\t\tName `@(BuildSystemOutputDir)/Relative.txt`\n"
+							"\t\tContents ExecuteCommand(\""
+							+ Repo.m_Path
+							+ "/Relative.MState\", [\"Relative.txt\"], \"echo\", \"Executed\")\n\t}\n}\n"
+						)
+					;
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibExpect(Result.m_ExitCode, !=, 0)(Result.f_GetCombinedOut());
+					DMibExpect(Result.f_GetCombinedOut().f_Find("ExecuteCommand needs absolute paths for its state file and inputs. 'Relative.txt' is relative."), >=, 0)
+						(Result.f_GetCombinedOut())
+					;
+				}
+
+				co_return {};
+			};
+
+			DMibTestCategory("DigestAndPlain") -> TCFuture<void>
+			{
+				CStr OutputDirectory = Repo.m_Root / "digest";
+				Repo.f_Write("Digest.txt", "First");
+
+				Repo.f_Write
+					(
+						"Test.MBuildSystem"
+						, Repository
+						+ "%GenerateFile \"Digest\"\n{\n\tGenerateFile\n\t{\n\t\tName `@(BuildSystemOutputDir)/Digest.txt`\n"
+						"\t\tContents `@(ReadFile(\"Digest.txt\", true)) @(ReadFile(\"Digest.txt\"))`\n\t}\n}\n"
+					)
+				;
+				{
+					DMibTestPath("Initial");
+					auto Result = co_await fGenerate(OutputDirectory);
+					DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+					DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Digest.txt", true), ==, "First First");
+				}
+
+				CStr DigestFile = Repo.m_Path / "Digest.txt";
+				auto WriteTime = CFile::fs_GetWriteTime(DigestFile);
+				Repo.f_Write("Digest.txt", "Other");
+				CFile::fs_SetWriteTime(DigestFile, WriteTime);
+
+				auto Result = co_await fGenerate(OutputDirectory);
+				DMibAssert(Result.m_ExitCode, ==, 0)(Result.f_GetCombinedOut());
+				DMibExpect(Result.f_GetCombinedOut().f_Find("Regenerating build system because file digest changed"), >=, 0)(Result.f_GetCombinedOut());
+				DMibExpect(CFile::fs_ReadStringFromFile(OutputDirectory / "Digest.txt", true), ==, "Other Other");
+
 				co_return {};
 			};
 
