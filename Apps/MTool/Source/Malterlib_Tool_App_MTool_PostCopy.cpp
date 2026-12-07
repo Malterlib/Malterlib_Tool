@@ -108,8 +108,8 @@ aint CTool_PostCopy::f_Run(NContainer::CRegistry &_Params)
 	NBuildSystem::CFindCache FindCache;
 	if (CFile::fs_FileExists(ConfigFile))
 	{
-		TCMap<CStr, CStr> Environment = fg_GetSys()->f_Environment();
-		NBuildSystem::CBuildSystemPreprocessor Preprocessor(Registry, SourceFiles, FindCache, Environment, StringCache);
+		NBuildSystem::CBuildSystemPreprocessorValues Values{.m_Values = fg_GetSys()->f_Environment()};
+		NBuildSystem::CBuildSystemPreprocessor Preprocessor(Registry, SourceFiles, FindCache, Values, StringCache);
 		Preprocessor.f_ReadFile(ConfigFile);
 	}
 
