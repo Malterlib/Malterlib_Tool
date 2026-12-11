@@ -101,7 +101,7 @@ namespace NDeleteRecursive
 		void f_Format(tf_CStr &o_Str) const;
 
 		CStr m_Path;
-		bool m_bReadOnly = false;
+		bool m_bMakeWritable = false;
 	};
 
 	template <typename tf_CStr>
@@ -126,6 +126,13 @@ namespace NDeleteRecursive
 		return *this;
 	}
 
+	// A read-only entry is made writable before it is deleted, except a symbolic link on POSIX, where making it writable would change the mode
+	// of its target, which can be outside the deleted tree, and unlinking it only needs write access to its directory
+	bool fg_MakeWritableBeforeDelete(EFileAttrib _Attributes)
+	{
+		return (_Attributes & EFileAttrib_ReadOnly) && !CFile::fs_MakeFileWritableFollowsLink(_Attributes);
+	}
+
 	TCUnsafeFuture<CFoundFiles> fg_FindFilesRecursiveParallel(CStr const &_Path, umint _MaxConcurrency)
 	{
 		CFoundFiles Return;
@@ -135,12 +142,7 @@ namespace NDeleteRecursive
 		for (auto &File : Files)
 		{
 			if ((File.m_Attribs & NFile::EFileAttrib_File) || (File.m_Attribs & NFile::EFileAttrib_Link))
-			{
-				if (File.m_Attribs & EFileAttrib_ReadOnly)
-					Return.m_FilesOrLinks.f_Insert(CFileToDelete{.m_Path = fg_Move(File.m_Path)}).m_bReadOnly = true;
-				else
-					Return.m_FilesOrLinks.f_Insert(CFileToDelete{.m_Path = fg_Move(File.m_Path)});
-			}
+				Return.m_FilesOrLinks.f_Insert(CFileToDelete{.m_Path = fg_Move(File.m_Path), .m_bMakeWritable = fg_MakeWritableBeforeDelete(File.m_Attribs)});
 			else if (File.m_Attribs & EFileAttrib_Directory)
 				Return.m_Directories.f_Insert(fg_Move(File.m_Path));
 		}
@@ -330,7 +332,7 @@ void CTool_DeleteRecursiveParallel::f_Register
 									auto Attribs = CFile::fs_GetAttributes(Destination);
 
 									if (!((Attribs & EFileAttrib_Directory) && !(Attribs & EFileAttrib_Link)))
-										Files.m_FilesOrLinks.f_Insert(CFileToDelete{.m_Path = Destination}).m_bReadOnly = !!(Attribs & EFileAttrib_ReadOnly);
+										Files.m_FilesOrLinks.f_Insert(CFileToDelete{.m_Path = Destination, .m_bMakeWritable = fg_MakeWritableBeforeDelete(Attribs)});
 									else
 										RootDirectories.f_Insert(Destination);
 								}
@@ -399,7 +401,7 @@ void CTool_DeleteRecursiveParallel::f_Register
 											{
 												try
 												{
-													if (File.m_bReadOnly)
+													if (File.m_bMakeWritable)
 														CFile::fs_MakeFileWritable(File.m_Path);
 													CFile::fs_DeleteFile(File.m_Path);
 
