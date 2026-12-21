@@ -10,7 +10,7 @@ namespace NDeleteRecursive
 	constinit NAtomic::TCAtomic<umint> g_nBlockingActors{0};
 
 	template <typename tf_CResult, typename tf_CContainer, typename tf_FFunctor>
-	auto DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEachBlocking(tf_CContainer &&_Container, tf_FFunctor &&_fFunctor, umint _MaxConcurrency)
+	auto DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEachBlocking(tf_CContainer &&_Container, DMibRunsGivenFunctionBeforeCompletion tf_FFunctor &&_fFunctor, umint _MaxConcurrency)
 		-> TCUnsafeFuture<TCConditional<NTraits::cIsVoid<tf_CResult>, tf_CResult, TCVector<tf_CResult>>>
 	{
 		co_await ECoroutineFlag_CaptureMalterlibExceptions;
@@ -50,46 +50,72 @@ namespace NDeleteRecursive
 			for (umint iActor = 1; iActor < nSplit; ++iActor)
 				Checkouts.f_Insert(fg_BlockingActor());
 
-			umint iSplit = 0;
-
-			for (auto &Value : _Container)
-			{
-				if (iSplit == 0)
-				{
-					++iSplit;
-					continue;
-				}
-
-				auto iCheckout = iSplit;
-				if (++iSplit == nSplit)
-					iSplit = 0;
-
-				g_Dispatch(Checkouts[iCheckout - 1]) / [&, pValue = &Value]()
+			auto pStartException = NException::fg_ExceptionFromCall
+				(
+					[&]
 					{
-						return _fFunctor(*pValue);
-					}
-					> Results
-				;
-			}
+						umint iSplit = 0;
 
-			for
-			(
-				auto pStartArray = _Container.f_GetArray()
-				, pEndArray = pStartArray + _Container.f_GetLen()
-				, pValue = pStartArray
-				; pValue < pEndArray && pValue >= pStartArray
-				; pValue += nSplit
-			)
+						for (auto &Value : _Container)
+						{
+							if (iSplit == 0)
+							{
+								++iSplit;
+								continue;
+							}
+
+							auto iCheckout = iSplit;
+							if (++iSplit == nSplit)
+								iSplit = 0;
+
+							g_Dispatch(Checkouts[iCheckout - 1]) / [&, pValue = &Value]()
+								{
+									return _fFunctor(*pValue);
+								}
+								> Results
+							;
+						}
+
+						for
+						(
+							auto pStartArray = _Container.f_GetArray()
+							, pEndArray = pStartArray + _Container.f_GetLen()
+							, pValue = pStartArray
+							; pValue < pEndArray && pValue >= pStartArray
+							; pValue += nSplit
+						)
+						{
+							_fFunctor(*pValue) > Results;
+						}
+					}
+				)
+			;
+
+			if (pStartException)
 			{
-				_fFunctor(*pValue) > Results;
+				auto StartedResults = co_await fg_AllDoneWrapped(Results);
+				std::rethrow_exception(fg_Move(pStartException));
 			}
 
 			co_return co_await fg_AllDone(Results);
 		}
 		else
 		{
-			for (auto &Value : _Container)
-				_fFunctor(Value) > Results;
+			auto pStartException = NException::fg_ExceptionFromCall
+				(
+					[&]
+					{
+						for (auto &Value : _Container)
+							_fFunctor(Value) > Results;
+					}
+				)
+			;
+
+			if (pStartException)
+			{
+				auto StartedResults = co_await fg_AllDoneWrapped(Results);
+				std::rethrow_exception(fg_Move(pStartException));
+			}
 
 			co_return co_await fg_AllDone(Results);
 		}
