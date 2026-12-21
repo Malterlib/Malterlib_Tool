@@ -10,7 +10,7 @@ namespace NMib
 	namespace NStr
 	{
 		template <typename tf_CStr, typename tf_FOnLine>
-		void fg_StrForEachLine(tf_CStr const &_Str, tf_FOnLine &&_fOnLine)
+		void fg_StrForEachLine(tf_CStr const &_Str, DMibRunsGivenFunctionInPlace tf_FOnLine &&_fOnLine)
 		{
 			using CStrPtrType = typename NMib::NStr::TCStrPtrFromCharType<typename tf_CStr::CChar>::CType;
 			auto const *pParse = _Str.f_GetStr();

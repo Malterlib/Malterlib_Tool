@@ -183,7 +183,7 @@ struct CTool_SymbolExtractor : public CTool2
 {
 	struct CParams
 	{
-		CParams(TCMap<CStr, CStr> const &_Params);
+		CParams(DMibKeepsArgument TCMap<CStr, CStr> const &_Params);
 		CStr const &operator [] (CStr const &_Key) const;
 		CStr f_GetValue(CStr const &_Key, CStr const &_DefaultValue) const;
 
@@ -217,7 +217,7 @@ struct CTool_SymbolExtractor : public CTool2
 	aint f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> const &_Params) override;
 };
 
-CTool_SymbolExtractor::CParams::CParams(TCMap<CStr, CStr> const &_Params)
+CTool_SymbolExtractor::CParams::CParams(DMibKeepsArgument TCMap<CStr, CStr> const &_Params)
 	: m_Params(_Params)
 {
 }

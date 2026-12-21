@@ -1500,7 +1500,7 @@ namespace NMib::NTool::NTidy
 	// a check lands in a file that is not reported. clang-tidy writes one "  - DiagnosticName:" block per
 	// diagnostic, naming each file of its message, notes, and replacements in a "FilePath:" line. Empty when
 	// none is kept.
-	CStr fg_FilterTidyFixes(CStr const &_Fixes, NFunction::TCFunctionMovable<bool (CStr const &_File)> &&_fAllowed)
+	CStr fg_FilterTidyFixes(CStr const &_Fixes, DMibRunsGivenFunctionInPlace NFunction::TCFunctionMovable<bool (CStr const &_File)> &&_fAllowed)
 	{
 		CStr Head;
 		CStr Tail;

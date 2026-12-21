@@ -83,7 +83,7 @@ private:
 
 	struct CProcessInfo
 	{
-		CProcessInfo(CLaunchOptions const &_Options);
+		CProcessInfo(DMibKeepsArgument CLaunchOptions const &_Options);
 
 		CLaunchOptions const &m_Options;
 
@@ -287,7 +287,7 @@ void CTool_Launch::CLaunchOptions::f_ApplyDefaults(CLaunchOptions const &_Defaul
 #undef DApplyField
 }
 
-CTool_Launch::CProcessInfo::CProcessInfo(CLaunchOptions const &_Options)
+CTool_Launch::CProcessInfo::CProcessInfo(DMibKeepsArgument CLaunchOptions const &_Options)
 	: m_Options(_Options)
 	, m_pProcessLaunchInfo(nullptr)
 {
