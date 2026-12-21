@@ -166,7 +166,7 @@ CEJsonOrdered::CKeyValue CTool_Malterlib::fs_RepoNameFilterOption()
 // Runs the command on the build system, which runs to completion
 auto CTool_Malterlib::f_RunBuildSystem
 	(
-		NFunction::TCFunctionMovable<TCFuture<CBuildSystem::ERetry> (CBuildSystem *_pBuildSystem)> _fCommand
+		DMibRunsGivenFunctionBeforeCompletion NFunction::TCFunctionMovable<TCFuture<CBuildSystem::ERetry> (CBuildSystem *_pBuildSystem)> _fCommand
 		, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine
 		, CGenerateOptions _GenerateOptions
 		, bool _bOutputToStdErr

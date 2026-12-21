@@ -19,7 +19,7 @@ namespace NMib::NTool
 	};
 
 	// Read the build system's cached Perforce registry settings on a blocking actor.
-	TCFuture<NPerforce::CPerforceIgnore::CRegistrySettings> fg_GetPerforceRegistry(CBuildSystem const &_BuildSystem)
+	TCFuture<NPerforce::CPerforceIgnore::CRegistrySettings> fg_GetPerforceRegistry(DMibKeepsArgument CBuildSystem const &_BuildSystem)
 	{
 		return g_Dispatch(fg_BlockingActor()) / [pBuildSystem = &_BuildSystem]()
 			{
@@ -29,7 +29,7 @@ namespace NMib::NTool
 	}
 
 	// Read the root's Perforce settings using generation's project boundary, on a blocking actor.
-	TCFuture<NPerforce::CPerforceIgnore::CSettings> fg_GetPerforceRootSettings(CBuildSystem const &_BuildSystem, CStr const &_Root)
+	TCFuture<NPerforce::CPerforceIgnore::CSettings> fg_GetPerforceRootSettings(DMibKeepsArgument CBuildSystem const &_BuildSystem, CStr const &_Root)
 	{
 		return g_Dispatch(fg_BlockingActor()) / [pBuildSystem = &_BuildSystem, _Root, Environment = _BuildSystem.f_GetPerforceEnvironment(), BaseDir = _BuildSystem.f_GetBaseDir()]()
 			{
