@@ -21,7 +21,7 @@ aint CTool_ReadJson::f_Run(TCVector<CStr> const &_Files, TCMap<CStr, CStr> const
 	CStr SourcePath = Params[0];
 	Params.f_Remove(0);
 
-	auto WorkActor = fg_ConcurrentActor();
+	TCActor<CActor> WorkActor = fg_ConcurrentActor();
 	CCurrentActorScope ActorScope{fg_ConcurrencyThreadLocal(), WorkActor};
 
 	TCPromiseFuturePair<CStr> Contents;
