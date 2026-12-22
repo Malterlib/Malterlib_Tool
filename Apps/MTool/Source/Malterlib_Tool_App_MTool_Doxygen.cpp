@@ -419,10 +419,9 @@ void CTool_DoxygenLD::f_ExtractModules()
 
 void CTool_DoxygenLD::f_LaunchModules(bool _bGenerateTags, CStr const &_IncludeFile)
 {
-	CProcessLaunchHandler Handler;
-
 	CMutual OutputLock;
 	TCAtomic<uint32> ExitCode(0);
+	CProcessLaunchHandler Handler; // Ends first: the launches call back into the variables above
 
 	auto fAddModules = [&]()
 		{
