@@ -923,19 +923,28 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 									;
 									if (Locations[iLocation] == PerforceRoot)
 									{
-										TCSharedPointer<NPerforce::CPerforceRootFiles> pRootFiles = co_await
+										auto RootFiles = co_await
 											(
 												g_Dispatch(fg_BlockingActor()) / [PerforceRoot, OtherRepositories, PerforceSettings]() -> TCSharedPointer<NPerforce::CPerforceRootFiles>
 												{
 													return fg_Construct(PerforceRoot, OtherRepositories, PerforceSettings);
 												}
 											)
+											.f_Wrap()
 										;
+										if (!RootFiles)
+										{
+											// The validations that are already running write to Reports
+											co_await fg_AllDoneWrapped(Pending);
+
+											co_return RootFiles.f_GetException();
+										}
+
 										NMib::NTool::NValidate::fg_ValidatePerforceChanges
 											(
 												PerforceRoot
 												, PerforceBase ? PerforceBase : Base
-												, fg_Move(pRootFiles)
+												, fg_Move(*RootFiles)
 												, _pBuildSystem->f_GetGenerationEnvironment()
 												, Workers
 												, fg_Move(Sink)
