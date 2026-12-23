@@ -5,6 +5,7 @@ Property
 {
 	MToolEmbedCMake: bool = true
 	MToolBuildHelperTools: bool = true // Build and deploy the Ninja, zstd, and bsdtar executables alongside MTool.
+	MToolBuildBsdTar: bool = MToolBuildHelperTools // Only bsdtar, which setup-windows unpacks packages with
 }
 
 %Target "Malterlib_Tool_MTool"
@@ -36,7 +37,7 @@ Property
 		Group "Apps"
 		ExtraGroups =+ "{Malterlib}/{CloudTarBinaries}"
 		{
-			!!MToolBuildHelperTools true
+			!!MToolBuildBsdTar true
 		}
 	}
 	Compile

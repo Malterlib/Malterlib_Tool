@@ -564,10 +564,9 @@ Run the deployed test executable directly, or select the suites in RunAllTests
 Rebuild `Com_RunAllTests` after adding this target to an existing Tests workspace
 so its generated test list includes the new executable.
 
-The test dependency sets `MToolEmbedCMake false` and
-`MToolBuildHelperTools false`. This omits embedded CMake and the Ninja, zstd,
-and bsdtar helper executables. The normal MTool workspace keeps both settings
-enabled. The shared libraries required by MTool remain linked.
+The test dependency sets `MToolBuildHelperTools false` and `MToolBuildBsdTar
+true`. This omits the Ninja and zstd helper executables, but keeps embedded CMake
+and bsdtar, which the tests use. The normal MTool workspace keeps the setting enabled. The shared libraries required by MTool remain linked.
 
 When iterating locally, configure the Tests destination in
 `BuildSystem/Default/PostCopy.MConfig`. Building the test target updates both

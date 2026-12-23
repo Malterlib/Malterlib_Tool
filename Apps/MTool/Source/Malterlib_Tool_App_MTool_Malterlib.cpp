@@ -239,6 +239,7 @@ void CTool_Malterlib::f_Register
 	f_Register_RepositoryManagement(o_ToolsSection);
 	f_Register_CheckLicense(o_ToolsSection);
 	f_Register_Core(o_ToolsSection);
+	f_Register_SetupWindows(o_ToolsSection);
 }
 
 DMibRuntimeClass(NMib::NConcurrency::CDistributedTool, CTool_Malterlib);

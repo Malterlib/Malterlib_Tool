@@ -728,6 +728,7 @@ Property
 					MToolEmbedCMake: true
 					, MalterlibBuildSystemEmbedCMake: true
 					, MToolBuildHelperTools: false
+					, MToolBuildBsdTar: true
 					, MalterlibTestApp: true
 					, MalterlibGenerateScheme: false
 				}
