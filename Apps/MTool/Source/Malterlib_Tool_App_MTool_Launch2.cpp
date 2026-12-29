@@ -97,6 +97,7 @@ private:
 
 		CProcessLaunchHandler::CLaunchInfo *m_pProcessLaunchInfo;
 
+		CMutual m_SampledMemoryStatsLock;
 		NMib::NProcess::CProcessStatistics m_SampledMemoryStats;
 	};
 
@@ -521,6 +522,10 @@ void CTool_Launch::fp_DisplayStats(NMib::NProcess::CProcessStatistics const &_St
 
 void CTool_Launch::fp_UpdateSampledStats(CProcessInfo &_ProcessInfo)
 {
+	// The launch thread reads the samples when the process exits, and waits here for one being taken. Reading the memory
+	// counters of a large process is slow, so this is not the console lock that the output of every launch needs.
+	DLock(_ProcessInfo.m_SampledMemoryStatsLock);
+
 	auto ThisStat = _ProcessInfo.m_pProcessLaunchInfo->f_GetProcessLaunch()->f_GetMemoryStatistics();
 	for (auto iStat = ThisStat.m_Statistics.f_GetIterator(); iStat; ++iStat)
 	{
@@ -570,6 +575,13 @@ TCSharedPointer<CTool_Launch::CProcessInfo> CTool_Launch::fp_CreateProcess(CLaun
 				}
 				else if (_StateChange.f_GetTypeID() == EProcessLaunchState_Exited)
 				{
+					NMib::NProcess::CProcessStatistics SampledMemoryStats;
+					if (Options.m_bStats)
+					{
+						DLock(pProc->m_SampledMemoryStatsLock);
+						SampledMemoryStats = pProc->m_SampledMemoryStats;
+					}
+
 					DLock(mp_ConOutLock);
 
 					fEchoCommand();
@@ -587,11 +599,11 @@ TCSharedPointer<CTool_Launch::CProcessInfo> CTool_Launch::fp_CreateProcess(CLaun
 						umint MaxLen = 0;
 						MaxLen = fg_Max(fp_DisplayStatsGetMaxLen(MemoryStats), MaxLen);
 						MaxLen = fg_Max(fp_DisplayStatsGetMaxLen(ExecutionStats), MaxLen);
-						MaxLen = fg_Max(fp_DisplayStatsGetMaxLen(pProc->m_SampledMemoryStats), MaxLen);
+						MaxLen = fg_Max(fp_DisplayStatsGetMaxLen(SampledMemoryStats), MaxLen);
 
 						fp_DisplayStats(MemoryStats, MaxLen);
 						fp_DisplayStats(ExecutionStats, MaxLen);
-						fp_DisplayStats(pProc->m_SampledMemoryStats, MaxLen);
+						fp_DisplayStats(SampledMemoryStats, MaxLen);
 					}
 
 					uint32 ThisValue = _StateChange.f_Get<EProcessLaunchState_Exited>();
