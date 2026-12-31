@@ -6,6 +6,20 @@ Property
 	MToolEmbedCMake: bool = true
 	MToolBuildHelperTools: bool = true // Build and deploy the Ninja, zstd, and bsdtar executables alongside MTool.
 	MToolBuildBsdTar: bool = MToolBuildHelperTools // Only bsdtar, which setup-windows unpacks packages with
+
+	// Embed one PEM root per file. Add earlier roots to the ones for bootstrap packages so that older branches still verify.
+	MToolTrustedSignatureCAs: [string] = MalterlibBootstrapSignatureCAs
+	MToolTrustedPostQuantumCAs: [string] = MalterlibBootstrapPostQuantumCAs
+	MToolTrustedTimestampCAs: [string] = MalterlibBootstrapTimestampCAs
+
+	MToolTrustedCAName function(string _File) [string] = []
+	MToolTrustedCAName =+ _File->GetFile()
+	MToolTrustedSignatureCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MToolTrustedSignatureCAFile =+ {Pattern: _File, Destination: "TrustedRoots/Signature"}
+	MToolTrustedPostQuantumCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MToolTrustedPostQuantumCAFile =+ {Pattern: _File, Destination: "TrustedRoots/PostQuantum"}
+	MToolTrustedTimestampCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MToolTrustedTimestampCAFile =+ {Pattern: _File, Destination: "TrustedRoots/Timestamp"}
 }
 
 %Target "Malterlib_Tool_MTool"
@@ -26,6 +40,26 @@ Property
 		]
 		{
 			!!MToolEmbedCMake true
+		}
+		MalterlibExeFSExtraFiles =+ MToolTrustedSignatureCAs->ForEach(&MToolTrustedSignatureCAFile)
+		MalterlibExeFSExtraFiles =+ MToolTrustedPostQuantumCAs->ForEach(&MToolTrustedPostQuantumCAFile)
+		MalterlibExeFSExtraFiles =+ MToolTrustedTimestampCAs->ForEach(&MToolTrustedTimestampCAFile)
+		MalterlibExeFSExtraFiles Error("MToolTrustedTimestampCAs must list at least one timestamp root")
+		{
+			!!MToolTrustedTimestampCAs->IsEmpty() true
+		}
+		MalterlibExeFSExtraFiles Error("Set both MToolTrustedSignatureCAs and MToolTrustedPostQuantumCAs or leave both empty")
+		{
+			!(MToolTrustedPostQuantumCAs->IsEmpty()) MToolTrustedSignatureCAs->IsEmpty()
+		}
+		MalterlibExeFSExtraFiles Error("File names must be unique within each list of trusted roots")
+		{
+			|
+			{
+				!(MToolTrustedSignatureCAs->ForEach(&MToolTrustedCAName)->Unique()->Length()) MToolTrustedSignatureCAs->Length()
+				!(MToolTrustedPostQuantumCAs->ForEach(&MToolTrustedCAName)->Unique()->Length()) MToolTrustedPostQuantumCAs->Length()
+				!(MToolTrustedTimestampCAs->ForEach(&MToolTrustedCAName)->Unique()->Length()) MToolTrustedTimestampCAs->Length()
+			}
 		}
 		MalterlibCloudTarBinDirectory "."
 	}

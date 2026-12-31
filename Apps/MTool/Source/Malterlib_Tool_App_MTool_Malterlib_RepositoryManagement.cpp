@@ -7,7 +7,9 @@
 #include "Malterlib_Tool_App_MTool_Validate.h"
 #include "Malterlib_Tool_App_MTool_Tidy.h"
 
+#include <Mib/BuildSystem/TrustedRoots>
 #include <Mib/Concurrency/AsyncDestroy>
+#include <Mib/Cryptography/Certificate>
 #include <Mib/Process/ProcessLaunch>
 #include <Mib/Time/Stopwatch>
 
@@ -2056,6 +2058,51 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 						, GenerateOptions
 					)
 				;
+			}
+		)
+	;
+
+	o_ToolsSection.f_RegisterCommand
+		(
+			{
+				"Names"_o= _o["list-trusted-roots"]
+				, "Description"_o= "Show the trusted roots for binary repositories, their sources and SHA-256 fingerprints.\n"
+				"Add classical roots to ~/.Malterlib/TrustedRoots/Signature and post-quantum roots to ~/.Malterlib/TrustedRoots/PostQuantum."
+				" Use one PEM certificate per .crt file.\n"
+				, "Category"_o= "Repository management"
+			}
+			, [](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
+			{
+				co_await ECoroutineFlag_CaptureExceptions;
+
+				auto BlockingActor = fg_BlockingActor();
+				auto Roots = co_await
+					(
+						g_Dispatch(BlockingActor) / []
+						{
+							return NBuildSystem::fg_GetTrustedRootFiles();
+						}
+					)
+				;
+				for (auto const &Root : Roots)
+				{
+					CStr Type
+						= Root.m_Type == NBuildSystem::ETrustedRoot::mc_Release
+						? "Signature"
+						: Root.m_Type == NBuildSystem::ETrustedRoot::mc_PostQuantum ? "Post-quantum signature" : "Timestamp"
+					;
+					co_await _pCommandLine->f_StdOut
+						(
+							"{}: {}\n    From: {}\n    SHA-256: {}\n"_f
+							<< Type
+							<< CCertificate::fs_GetCertificateDistinguishedName_RFC2253(Root.m_Certificate)
+							<< (Root.m_Path ? Root.m_Path : CStr("MTool, {}"_f << Root.m_Name))
+							<< CCertificate::fs_GetCertificateFingerprint(Root.m_Certificate)
+						)
+					;
+				}
+
+				co_return 0;
 			}
 		)
 	;
