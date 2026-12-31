@@ -5,6 +5,8 @@
 
 #include <Mib/Concurrency/AsyncDestroy>
 #include <Mib/Cryptography/UUID>
+#include <Mib/File/ExeFS>
+#include <Mib/File/VirtualFSs/MalterlibFS>
 #include <Mib/Stream/Streams/Vector>
 
 #include <Mib/Perforce/TestServer>
@@ -55,6 +57,73 @@ namespace NMib::NTool::NTestHelpers
 	}
 #endif
 
+	CByteVector fg_ReadEmbedded(CStr const &_Name)
+	{
+		CExeFS ExeFS;
+		if (!fg_OpenExeFS(ExeFS))
+			DMibError("Could not open ExeFS");
+
+		CFileSystemInterface_VirtualFS Embedded(ExeFS.m_FileSystem);
+
+		return Embedded.f_ReadFile(_Name);
+	}
+
+	// The files in MalterlibBootstrapSignatureCAs, MalterlibBootstrapPostQuantumCAs or MalterlibBootstrapTimestampCAs
+	TCVector<CByteVector> fg_ReadBootstrapRoots(CStr const &_Type)
+	{
+		CExeFS ExeFS;
+		if (!fg_OpenExeFS(ExeFS))
+			DMibError("Could not open ExeFS");
+
+		CFileSystemInterface_VirtualFS Embedded(ExeFS.m_FileSystem);
+		TCVector<CByteVector> Roots;
+		CStr Directory = CStr("BootstrapRoots") / _Type;
+		if (Embedded.f_FileExists(Directory, EFileAttrib_Directory))
+		{
+			for (auto const &File : Embedded.f_FindFiles(Directory / "*", EFileAttrib_File))
+			{
+				auto Data = Embedded.f_ReadFile(File);
+				CStr Root = CStr((ch8 const *)Data.f_GetArray(), Data.f_GetLen()).f_Replace("\r\n", "\n").f_TrimRight("\n") + "\n";
+				Roots.f_InsertLast(CByteVector((uint8 const *)Root.f_GetStr(), Root.f_GetLen()));
+			}
+		}
+
+		return Roots;
+	}
+
+	TCVector<CByteVector> fg_GetTimestampRoots()
+	{
+		return fg_ReadBootstrapRoots("Timestamp");
+	}
+
+	CChain fg_CreateChain(NCryptography::CPublicKeySetting const &_RootKey, NCryptography::CPublicKeySetting const &_SigningKey)
+	{
+		using namespace NCryptography;
+
+		CChain Chain;
+		CSecureByteVector RootKey;
+		CCertificateOptions RootOptions;
+		RootOptions.m_CommonName = "Test Bootstrap Root";
+		RootOptions.m_KeySetting = _RootKey;
+		RootOptions.f_MakeCA();
+		CCertificate::fs_GenerateSelfSignedCertAndKey(RootOptions, Chain.m_Root, RootKey, {});
+
+		CCertificateOptions Options;
+		Options.m_CommonName = "Test Bootstrap Signing";
+		Options.m_KeySetting = _SigningKey;
+		Options.f_AddExtension_BasicConstraints(false);
+		Options.f_AddExtension_KeyUsage(EKeyUsage_DigitalSignature);
+		Options.f_AddExtension_ExtendedKeyUsage(EExtendedKeyUsage_CodeSigning);
+		CByteVector Request;
+		CCertificate::fs_GenerateClientCertificateRequest(Options, Request, Chain.m_PrivateKey);
+
+		CCertificateSignOptions SignOptions;
+		SignOptions.m_Serial = 2;
+		CCertificate::fs_SignClientCertificate(Chain.m_Root, RootKey, Request, Chain.m_Certificate, SignOptions);
+
+		return Chain;
+	}
+
 	CRepositoryFixture::CRepositoryFixture()
 		: m_Root(CFile::fs_GetProgramDirectory() / "MToolTests" / fg_TestGetCurrentPath().f_RemovePrefix("Malterlib/Tool/"))
 		, m_Path(m_Root / "repo")
@@ -70,6 +139,7 @@ namespace NMib::NTool::NTestHelpers
 			m_Environment.f_Remove(pName);
 
 		m_Environment["MToolIsMalterlib"] = "false";
+		m_Environment["MalterlibUserDirectory"] = m_Root / "malterlib-user";
 		m_Environment["MToolRootDirectory"] = m_Root / "mtool";
 		CFile::fs_CreateDirectory(m_Root / "tmp");
 		for (auto pName : {"TMPDIR", "TMP", "TEMP", "TEMPDIR"})

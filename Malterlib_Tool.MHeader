@@ -717,6 +717,7 @@ Property
 
 	MalterlibTests =+ "Malterlib_Tool"
 	MalterlibTestFiles_Malterlib_Tool: [type(CEntity)] = ["Test/*.cpp"->MakeAbsolute()]
+	MalterlibTestExtraGroups_Malterlib_Tool: [string] = ["{Test}/{Malterlib_Tool}"]
 	// Initialize the list explicitly because appending discards the property default. ImportTest needs MTool's embedded CMake.
 	MalterlibTestDependencies_Malterlib_Tool: [type(CEntity)] = []
 	MalterlibTestDependencies_Malterlib_Tool =+ [
@@ -758,6 +759,32 @@ Property
 	]
 	{
 		!!PlatformFamily "Windows"
+	}
+}
+
+Property
+{
+	MalterlibToolTestSignatureCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MalterlibToolTestSignatureCAFile =+ {Pattern: _File, Destination: "BootstrapRoots/Signature"}
+	MalterlibToolTestPostQuantumCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MalterlibToolTestPostQuantumCAFile =+ {Pattern: _File, Destination: "BootstrapRoots/PostQuantum"}
+	MalterlibToolTestTimestampCAFile function(string _File) [type(CFileCopyOptions)] = []
+	MalterlibToolTestTimestampCAFile =+ {Pattern: _File, Destination: "BootstrapRoots/Timestamp"}
+}
+
+%Group "{Test}/{Malterlib_Tool}"
+{
+	Property
+	{
+		MalterlibDoExeFS true
+		MalterlibExeFSExtraFiles =+ [
+			{Pattern: "../Core/mib"->MakeAbsolute(), Destination: "Core"}
+			, {Pattern: "../Core/Bootstrap.version"->MakeAbsolute(), Destination: "Core"}
+			, {Pattern: "../Core/Scripts/Detect.sh"->MakeAbsolute(), Destination: "Core"}
+		]
+		MalterlibExeFSExtraFiles =+ MalterlibBootstrapSignatureCAs->ForEach(&MalterlibToolTestSignatureCAFile)
+		MalterlibExeFSExtraFiles =+ MalterlibBootstrapPostQuantumCAs->ForEach(&MalterlibToolTestPostQuantumCAFile)
+		MalterlibExeFSExtraFiles =+ MalterlibBootstrapTimestampCAs->ForEach(&MalterlibToolTestTimestampCAFile)
 	}
 }
 

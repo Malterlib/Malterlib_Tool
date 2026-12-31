@@ -2017,7 +2017,10 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 		(
 			{
 				"Names"_o= _o["release-package"]
-				, "Description"_o= "Release package to repository hosting provider.\n"
+				, "Description"_o= "Publish packages to the repository host one release at a time.\n"
+				"Before changing a release, build all its packages and complete all required checks. "
+				"Packages with a Bootstrap setting require both signatures, verified against the roots in that setting.\n"
+				"If a later release fails, earlier releases may already be published.\n"
 				, "Category"_o= "Repository management"
 				, "Options"_o=
 				{
@@ -2028,6 +2031,12 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 					, fFilter_OnlyChanged(false)
 					, fFilter_IncludePull(false)
 					, fs_CachedEnvironmentOption(true)
+					, "Pretend?"_o=
+					{
+						"Names"_o= _o["--pretend", "-p"]
+						, "Default"_o= false
+						, "Description"_o= "Build all packages without publishing them. Verify packages with a Bootstrap setting and reject missing signatures."
+					}
 				}
 			}
 			, [=, this](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
@@ -2041,7 +2050,60 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 					(
 						[&](NBuildSystem::CBuildSystem *_pBuildSystem) -> TCUnsafeFuture<CBuildSystem::ERetry>
 						{
-							co_return co_await _pBuildSystem->f_Action_Repository_ReleasePackage(GenerateOptions, RepoFilter, _pCommandLine);
+							co_return co_await _pBuildSystem->f_Action_Repository_ReleasePackage(GenerateOptions, RepoFilter, {.m_bPretend = _Params["Pretend"].f_Boolean()}, _pCommandLine);
+						}
+						, _pCommandLine
+						, GenerateOptions
+					)
+				;
+			}
+		)
+	;
+
+	o_ToolsSection.f_RegisterCommand
+		(
+			{
+				"Names"_o= _o["prepare-release-package"]
+				, "Description"_o= "Write each bootstrap package's file list in its repository and remove previous signatures.\n"
+				"Use --sign-command to sign the new list. Commit the list and signature files before running release-package.\n"
+				, "Category"_o= "Repository management"
+				, "Options"_o=
+				{
+					Filter_Name
+					, fFilter_Type("")
+					, Filter_Tags
+					, Filter_Branch
+					, fFilter_OnlyChanged(false)
+					, fFilter_IncludePull(false)
+					, fs_CachedEnvironmentOption(true)
+					, "SignCommand?"_o=
+					{
+						"Names"_o= _o["--sign-command"]
+						, "Default"_o= _o[]
+						, "Type"_o= _o[""]
+						, "Description"_o= "JSON array containing the path to MalterlibCloud followed by its options, such as --authority and the authority name."
+					}
+				}
+			}
+			, [=, this](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
+			{
+				co_await ECoroutineFlag_CaptureExceptions;
+
+				CBuildSystem::CRepoFilter RepoFilter = CBuildSystem::CRepoFilter::fs_ParseParams(_Params);
+
+				auto GenerateOptions = fs_ParseSharedOptions(_Params);
+				co_return co_await f_RunBuildSystem
+					(
+						[&](NBuildSystem::CBuildSystem *_pBuildSystem) -> TCUnsafeFuture<CBuildSystem::ERetry>
+						{
+							co_return co_await _pBuildSystem->f_Action_Repository_ReleasePackage
+								(
+									GenerateOptions
+									, RepoFilter
+									, {.m_bPrepare = true, .m_SignCommand = _Params["SignCommand"].f_StringArray()}
+									, _pCommandLine
+								)
+							;
 						}
 						, _pCommandLine
 						, GenerateOptions

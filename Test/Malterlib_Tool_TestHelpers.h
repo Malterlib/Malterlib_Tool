@@ -5,6 +5,7 @@
 
 #include <Mib/Core/Core>
 #include <Mib/Test/Test>
+#include <Mib/Cryptography/Certificate>
 #include <Mib/Process/ProcessLaunchActor>
 #include <Mib/Encoding/JsonShortcuts>
 
@@ -23,6 +24,19 @@ namespace NMib::NTool::NTestHelpers
 #ifndef DPlatformFamily_Windows
 	bool fg_WriteNativeFile(CStr const &_Path, CStr const &_Contents);
 #endif
+
+	// The private key belongs to the signing certificate.
+	struct CChain
+	{
+		CByteVector m_Root;
+		CByteVector m_Certificate;
+		CSecureByteVector m_PrivateKey;
+	};
+
+	CByteVector fg_ReadEmbedded(CStr const &_Name);
+	TCVector<CByteVector> fg_ReadBootstrapRoots(CStr const &_Type);
+	TCVector<CByteVector> fg_GetTimestampRoots();
+	CChain fg_CreateChain(NCryptography::CPublicKeySetting const &_RootKey, NCryptography::CPublicKeySetting const &_SigningKey);
 
 	// Each fixture outlives all its awaited operations within the owning test category.
 	struct CRepositoryFixture : CAllowUnsafeThis
