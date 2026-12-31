@@ -780,6 +780,8 @@ Property
 		MalterlibExeFSExtraFiles =+ [
 			{Pattern: "../Core/mib"->MakeAbsolute(), Destination: "Core"}
 			, {Pattern: "../Core/Bootstrap.version"->MakeAbsolute(), Destination: "Core"}
+			, {Pattern: "../Core/Build/Shared_RepositorySignatureVerification.MSettings"->MakeAbsolute(), Destination: "Core"}
+			, {Pattern: "../Core/Build/Shared_RepositoryReleasePackage.MSettings"->MakeAbsolute(), Destination: "Core"}
 			, {Pattern: "../Core/Scripts/Detect.sh"->MakeAbsolute(), Destination: "Core"}
 		]
 		MalterlibExeFSExtraFiles =+ MalterlibBootstrapSignatureCAs->ForEach(&MalterlibToolTestSignatureCAFile)

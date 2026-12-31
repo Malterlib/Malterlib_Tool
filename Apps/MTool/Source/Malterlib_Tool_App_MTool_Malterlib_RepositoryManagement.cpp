@@ -7,6 +7,7 @@
 #include "Malterlib_Tool_App_MTool_Validate.h"
 #include "Malterlib_Tool_App_MTool_Tidy.h"
 
+#include <Mib/BuildSystem/RepositorySignatures>
 #include <Mib/BuildSystem/TrustedRoots>
 #include <Mib/Concurrency/AsyncDestroy>
 #include <Mib/Cryptography/Certificate>
@@ -2053,6 +2054,121 @@ void CTool_Malterlib::f_Register_RepositoryManagement(CDistributedAppCommandLine
 						[&](NBuildSystem::CBuildSystem *_pBuildSystem) -> TCUnsafeFuture<CBuildSystem::ERetry>
 						{
 							co_return co_await _pBuildSystem->f_Action_Repository_ReleasePackage(GenerateOptions, RepoFilter, {.m_bPretend = _Params["Pretend"].f_Boolean()}, _pCommandLine);
+						}
+						, _pCommandLine
+						, GenerateOptions
+					)
+				;
+			}
+		)
+	;
+
+	o_ToolsSection.f_RegisterCommand
+		(
+			{
+				"Names"_o= _o["repo-sign"]
+				, "Description"_o= "Verify file signatures and links, then sign the manifest. Repositories without Repository.SignatureVerification are skipped.\n"
+				"Commit the current policy proposal before copying binaries and their signatures. The proposal in HEAD must match the build system's policy.\n"
+				, "Category"_o= "Repository management"
+				, "Options"_o=
+				{
+					Filter_Name
+					, fFilter_Type("")
+					, Filter_Tags
+					, Filter_Branch
+					, fFilter_OnlyChanged(false)
+					, fFilter_IncludePull(false)
+					, fs_CachedEnvironmentOption(true)
+					, "SignCommand"_o=
+					{
+						"Names"_o= _o["--sign-command"]
+						, "Type"_o= _o[""]
+						, "Description"_o= "JSON array containing the path to MalterlibCloud followed by its options, such as --authority and the authority name."
+					}
+				}
+			}
+			, [=, this](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
+			{
+				co_await ECoroutineFlag_CaptureExceptions;
+
+				CBuildSystem::CRepoFilter RepoFilter = CBuildSystem::CRepoFilter::fs_ParseParams(_Params);
+
+				auto GenerateOptions = fs_ParseSharedOptions(_Params);
+				co_return co_await f_RunBuildSystem
+					(
+						[&](NBuildSystem::CBuildSystem *_pBuildSystem) -> TCUnsafeFuture<CBuildSystem::ERetry>
+						{
+							co_return co_await _pBuildSystem->f_Action_Repository_Sign(GenerateOptions, RepoFilter, _Params["SignCommand"].f_StringArray());
+						}
+						, _pCommandLine
+						, GenerateOptions
+					)
+				;
+			}
+		)
+	;
+
+	o_ToolsSection.f_RegisterCommand
+		(
+			{
+				"Names"_o= _o["repo-verify-signatures"]
+				, "Description"_o= "Check the signed manifest, file signatures and symbolic links in binary repositories.\n"
+				"Move rejected files to malterlib/quarantine in the common Git directory shared by all worktrees.\n"
+				"A manifest error affects all inspected files. Files that cannot be moved may be deleted.\n"
+				, "Category"_o= "Repository management"
+				, "Options"_o=
+				{
+					Filter_Name
+					, fFilter_Type("")
+					, Filter_Tags
+					, Filter_Branch
+					, fFilter_OnlyChanged(false)
+					, fFilter_IncludePull(false)
+					, fs_CachedEnvironmentOption(true)
+					, "RequireClean?"_o=
+					{
+						"Names"_o= _o["--require-clean"]
+						, "Default"_o= false
+						, "Description"_o= "Fail if Git reports local changes in a repository selected for verification."
+					}
+					, "Root?"_o=
+					{
+						"Names"_o= _o["--root"]
+						, "Default"_o= ""
+						, "Description"_o= "Check one worktree using the shared settings saved in the common Git directory. Ignore the other options of this command."
+					}
+				}
+			}
+			, [=, this](NEncoding::CEJsonSorted const _Params, NStorage::TCSharedPointer<CCommandLineControl> _pCommandLine) -> TCFuture<uint32>
+			{
+				co_await ECoroutineFlag_CaptureExceptions;
+
+				if (CStr Root = _Params["Root"].f_String())
+				{
+					bool bVerified = co_await NBuildSystem::fg_VerifyRepositoryInDirectory
+						(
+							CFile::fs_GetExpandedPath(Root)
+							, [_pCommandLine](CStr const &_Output, bool _bError)
+							{
+								if (_bError)
+									*_pCommandLine %= _Output;
+								else
+									*_pCommandLine += _Output;
+							}
+						)
+					;
+
+					co_return bVerified ? 0 : 1;
+				}
+
+				CBuildSystem::CRepoFilter RepoFilter = CBuildSystem::CRepoFilter::fs_ParseParams(_Params);
+
+				auto GenerateOptions = fs_ParseSharedOptions(_Params);
+				co_return co_await f_RunBuildSystem
+					(
+						[&](NBuildSystem::CBuildSystem *_pBuildSystem) -> TCUnsafeFuture<CBuildSystem::ERetry>
+						{
+							co_return co_await _pBuildSystem->f_Action_Repository_VerifySignatures(GenerateOptions, RepoFilter, _Params["RequireClean"].f_Boolean());
 						}
 						, _pCommandLine
 						, GenerateOptions

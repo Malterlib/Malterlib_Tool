@@ -12,6 +12,9 @@ Property
 	MToolTrustedPostQuantumCAs: [string] = MalterlibBootstrapPostQuantumCAs
 	MToolTrustedTimestampCAs: [string] = MalterlibBootstrapTimestampCAs
 
+	// Path to the output of ListUnsignedBinaries.sh for checkouts without a signed manifest.
+	MToolKnownUnsignedBinaries: string = ""
+
 	MToolTrustedCAName function(string _File) [string] = []
 	MToolTrustedCAName =+ _File->GetFile()
 	MToolTrustedSignatureCAFile function(string _File) [type(CFileCopyOptions)] = []
@@ -44,6 +47,10 @@ Property
 		MalterlibExeFSExtraFiles =+ MToolTrustedSignatureCAs->ForEach(&MToolTrustedSignatureCAFile)
 		MalterlibExeFSExtraFiles =+ MToolTrustedPostQuantumCAs->ForEach(&MToolTrustedPostQuantumCAFile)
 		MalterlibExeFSExtraFiles =+ MToolTrustedTimestampCAs->ForEach(&MToolTrustedTimestampCAFile)
+		MalterlibExeFSExtraFiles =+ {Pattern: MToolKnownUnsignedBinaries, Destination: "KnownUnsignedBinaries"}
+		{
+			!MToolKnownUnsignedBinaries ""
+		}
 		MalterlibExeFSExtraFiles Error("MToolTrustedTimestampCAs must list at least one timestamp root")
 		{
 			!!MToolTrustedTimestampCAs->IsEmpty() true
